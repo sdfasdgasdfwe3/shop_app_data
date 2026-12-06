@@ -3,12 +3,15 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
+import 'data_manager.dart';
 import 'models.dart';
+import 'theme.dart';
 
 class ContentDetailScreen extends StatelessWidget {
   final Article item;
   final String pageTitle;
   final String shareEmoji;
+  final String repoUrl;
   final bool canDelete;
   final VoidCallback? onDelete;
 
@@ -17,16 +20,15 @@ class ContentDetailScreen extends StatelessWidget {
     required this.item,
     required this.pageTitle,
     required this.shareEmoji,
+    this.repoUrl = DataManager.defaultRepoUrl,
     this.canDelete = false,
     this.onDelete,
   });
 
-  static const String _imageBaseUrl =
-      "https://raw.githubusercontent.com/sdfasdgasdfwe3/shop_app_data/main/images/";
-
   @override
   Widget build(BuildContext context) {
-    final imageUrl = item.image.isNotEmpty ? "$_imageBaseUrl${item.image}" : "";
+    final imageUrl =
+        item.image.isNotEmpty ? "$repoUrl/images/${item.image}" : "";
 
     return Scaffold(
       appBar: AppBar(
@@ -134,7 +136,9 @@ class ContentDetailScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
                 borderRadius: item.image.isNotEmpty
-                    ? const BorderRadius.vertical(top: Radius.circular(24))
+                    ? const BorderRadius.vertical(
+                        top: Radius.circular(AppTheme.radiusXl),
+                      )
                     : null,
               ),
               padding: const EdgeInsets.all(24.0),

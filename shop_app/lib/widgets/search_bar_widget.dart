@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 
 class SearchBarWidget extends StatelessWidget {
   final TextEditingController controller;
@@ -15,10 +16,10 @@ class SearchBarWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final focusColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB);
-    final mutedIconColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final fillColor = isDark ? const Color(0xFF111827) : const Color(0xFFF8FAFC);
+    final borderColor = AppTheme.getBorderColor(context);
+    final focusColor = isDark ? AppTheme.accentBlue : AppTheme.primaryBlue;
+    final mutedIconColor = AppTheme.getTextSecondary(context);
+    final fillColor = AppTheme.getMutedSurfaceColor(context);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -47,17 +48,18 @@ class SearchBarWidget extends StatelessWidget {
                   : null,
               filled: true,
               fillColor: fillColor,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppTheme.roundedMd,
                 borderSide: BorderSide(color: borderColor, width: 1),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppTheme.roundedMd,
                 borderSide: BorderSide(color: focusColor, width: 1.5),
               ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppTheme.roundedMd,
                 borderSide: BorderSide(color: borderColor, width: 1),
               ),
             ),

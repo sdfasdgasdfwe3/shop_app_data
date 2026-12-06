@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'theme.dart';
 
 class ItemCard extends StatelessWidget {
   final VoidCallback onTap;
@@ -30,20 +31,23 @@ class ItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final cardBg = Theme.of(context).cardColor;
+    final borderColor = AppTheme.getBorderColor(context);
+    final mutedBg = AppTheme.getMutedSurfaceColor(context);
+    final textPrimary = AppTheme.getTextPrimary(context);
+    final textSecondary = AppTheme.getTextSecondary(context);
+    final accentColor = isDark ? AppTheme.accentBlue : AppTheme.primaryBlue;
     final cleanDesc = description.replaceAll(RegExp(r'\s+'), ' ').trim();
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(16),
+          color: AppTheme.getCardColor(context),
+          borderRadius: AppTheme.roundedLg,
           border: Border.all(color: borderColor, width: 1.0),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
+              color: AppTheme.primary.withValues(alpha: isDark ? 0.25 : 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -52,11 +56,12 @@ class ItemCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Product Image Header
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppTheme.radiusLg - 1),
+              ),
               child: Container(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color: mutedBg,
                 child: imageUrl.isNotEmpty
                     ? CachedNetworkImage(
                         imageUrl: imageUrl,
@@ -82,7 +87,7 @@ class ItemCard extends StatelessWidget {
                           child: Icon(
                             Icons.broken_image_outlined,
                             size: 40,
-                            color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                            color: textSecondary,
                           ),
                         ),
                       )
@@ -92,19 +97,17 @@ class ItemCard extends StatelessWidget {
                         child: Icon(
                           placeholderIcon,
                           size: 44,
-                          color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                          color: textSecondary,
                         ),
                       ),
               ),
             ),
-            // Card Content
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(10.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Title
                     Text(
                       title,
                       textAlign: TextAlign.center,
@@ -114,7 +117,7 @@ class ItemCard extends StatelessWidget {
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
-                        color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                        color: textPrimary,
                       ),
                     ),
                     if (cleanDesc.isNotEmpty) ...[
@@ -127,13 +130,11 @@ class ItemCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           height: 1.25,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: textSecondary,
                         ),
                       ),
                     ],
                     const Spacer(),
-
-                    // Price & Points Badges
                     if (priceText != null || pointsText != null) ...[
                       const SizedBox(height: 6),
                       FittedBox(
@@ -144,46 +145,57 @@ class ItemCard extends StatelessWidget {
                           children: [
                             if (priceText != null)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(20),
+                                  color: accentColor.withValues(
+                                    alpha: isDark ? 0.16 : 0.08,
+                                  ),
+                                  borderRadius: AppTheme.roundedPill,
                                   border: Border.all(
-                                    color: isDark
-                                        ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                                        : const Color(0xFFBFDBFE),
+                                    color: accentColor.withValues(
+                                      alpha: isDark ? 0.35 : 0.25,
+                                    ),
                                     width: 1,
                                   ),
                                 ),
                                 child: Text(
                                   priceText!,
                                   style: TextStyle(
-                                    color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+                                    color: accentColor,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12,
                                   ),
                                 ),
                               ),
-                            if (priceText != null && pointsText != null) const SizedBox(width: 6),
+                            if (priceText != null && pointsText != null)
+                              const SizedBox(width: 6),
                             if (pointsText != null)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF451A03).withValues(alpha: 0.35)
-                                      : const Color(0xFFFEF3C7),
-                                  borderRadius: BorderRadius.circular(20),
+                                  color: AppTheme.warning.withValues(
+                                    alpha: isDark ? 0.16 : 0.12,
+                                  ),
+                                  borderRadius: AppTheme.roundedPill,
                                   border: Border.all(
-                                    color: isDark
-                                        ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
-                                        : const Color(0xFFFDE68A),
+                                    color: AppTheme.warning.withValues(
+                                      alpha: isDark ? 0.35 : 0.3,
+                                    ),
                                     width: 1,
                                   ),
                                 ),
                                 child: Text(
                                   pointsText!,
                                   style: TextStyle(
-                                    color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                                    color: isDark
+                                        ? const Color(0xFFFBBF24)
+                                        : AppTheme.accentIndigo,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12,
                                   ),
@@ -193,8 +205,6 @@ class ItemCard extends StatelessWidget {
                         ),
                       ),
                     ],
-
-                    // Read more button for articles / reviews (when no cart or price)
                     if (cartQuantity == null && priceText == null) ...[
                       const SizedBox(height: 4),
                       Row(
@@ -205,54 +215,57 @@ class ItemCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                              color: accentColor,
                             ),
                           ),
                           const SizedBox(width: 4),
                           Icon(
                             Icons.arrow_forward_rounded,
                             size: 13,
-                            color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                            color: accentColor,
                           ),
                         ],
                       ),
                     ],
-
-                    // Cart Buttons
                     if (cartQuantity != null) ...[
                       const SizedBox(height: 8),
                       cartQuantity! > 0
                           ? Container(
                               height: 38,
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                ),
+                                color: mutedBg,
+                                borderRadius: AppTheme.roundedMd,
+                                border: Border.all(color: borderColor),
                               ),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   IconButton(
                                     icon: const Icon(Icons.remove, size: 16),
                                     onPressed: onDecrement,
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 38,
+                                      minHeight: 38,
+                                    ),
                                   ),
                                   Text(
                                     '$cartQuantity',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 14,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: textPrimary,
                                     ),
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.add, size: 16),
                                     onPressed: onIncrement,
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 38,
+                                      minHeight: 38,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -263,16 +276,20 @@ class ItemCard extends StatelessWidget {
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: isDark
-                                      ? const Color(0xFF2563EB)
-                                      : const Color(0xFF0F172A),
+                                      ? AppTheme.primaryBlue
+                                      : AppTheme.primary,
                                   foregroundColor: Colors.white,
                                   elevation: 0,
+                                  minimumSize: const Size(0, 38),
                                   padding: EdgeInsets.zero,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: AppTheme.roundedMd,
                                   ),
                                 ),
-                                icon: const Icon(Icons.add_shopping_cart, size: 16),
+                                icon: const Icon(
+                                  Icons.add_shopping_cart,
+                                  size: 16,
+                                ),
                                 onPressed: onIncrement,
                                 label: const Text(
                                   'В корзину',

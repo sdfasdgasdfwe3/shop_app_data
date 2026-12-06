@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data_manager.dart';
 import 'models.dart';
+import 'state/app_controller.dart';
+import 'theme.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final Product product;
   final List<Product> allProducts;
+  final String repoUrl;
   final int Function(int) getCartQuantity;
   final void Function(int) onIncrement;
   final void Function(int) onDecrement;
@@ -17,6 +20,7 @@ class ProductDetailScreen extends StatefulWidget {
     super.key,
     required this.product,
     required this.allProducts,
+    this.repoUrl = DataManager.defaultRepoUrl,
     required this.getCartQuantity,
     required this.onIncrement,
     required this.onDecrement,
@@ -27,30 +31,12 @@ class ProductDetailScreen extends StatefulWidget {
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
-  static const String _imageBaseUrl =
-      "https://raw.githubusercontent.com/sdfasdgasdfwe3/shop_app_data/main/images/";
-
   late ScrollController _scrollController;
-  bool _hidePricePoints = false;
-  bool _sendRetailPrice = false;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    _loadSettings();
-  }
-
-  Future<void> _loadSettings() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      setState(() {
-        _hidePricePoints = prefs.getBool('hide_price_points') ?? false;
-        _sendRetailPrice = prefs.getBool('send_retail_price') ?? false;
-      });
-    } catch (e) {
-      debugPrint('Ошибка загрузки настроек: $e');
-    }
   }
 
   @override
@@ -451,10 +437,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _buildBadges(BuildContext context) {
+  Widget _buildBadges(BuildContext context, bool sendRetailPrice) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accentColor = isDark ? AppTheme.accentBlue : AppTheme.primaryBlue;
 
-    if (_sendRetailPrice) {
+    if (sendRetailPrice) {
       final int retailPrice = widget.product.retailPrice > 0
           ? widget.product.retailPrice
           : widget.product.price;
@@ -466,10 +453,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(20),
+              color: AppTheme.success.withValues(alpha: isDark ? 0.16 : 0.1),
+              borderRadius: AppTheme.roundedPill,
               border: Border.all(
-                color: isDark ? const Color(0xFF10B981).withValues(alpha: 0.35) : const Color(0xFFA7F3D0),
+                color: AppTheme.success.withValues(alpha: 0.35),
                 width: 1,
               ),
             ),
@@ -478,7 +465,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               children: [
                 Icon(
                   Icons.local_offer_outlined,
-                  color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                  color: isDark ? const Color(0xFF34D399) : AppTheme.primaryBlue,
                   size: 18,
                 ),
                 const SizedBox(width: 6),
@@ -487,7 +474,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                    color: isDark ? const Color(0xFF34D399) : AppTheme.primaryBlue,
                   ),
                 ),
               ],
@@ -496,24 +483,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF451A03).withValues(alpha: 0.35) : const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(20),
+              color: AppTheme.warning.withValues(alpha: isDark ? 0.16 : 0.12),
+              borderRadius: AppTheme.roundedPill,
               border: Border.all(
-                color: isDark ? const Color(0xFFF59E0B).withValues(alpha: 0.35) : const Color(0xFFFDE68A),
+                color: AppTheme.warning.withValues(alpha: 0.35),
                 width: 1,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.stars_rounded, color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706), size: 18),
+                Icon(
+                  Icons.stars_rounded,
+                  color: isDark ? const Color(0xFFFBBF24) : AppTheme.accentIndigo,
+                  size: 18,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   '${widget.product.points} баллов',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                    color: isDark ? const Color(0xFFFBBF24) : AppTheme.accentIndigo,
                   ),
                 ),
               ],
@@ -531,10 +522,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
-            borderRadius: BorderRadius.circular(20),
+            color: accentColor.withValues(alpha: isDark ? 0.16 : 0.08),
+            borderRadius: AppTheme.roundedPill,
             border: Border.all(
-              color: isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.3) : const Color(0xFFBFDBFE),
+              color: accentColor.withValues(alpha: 0.3),
               width: 1,
             ),
           ),
@@ -543,7 +534,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             children: [
               Icon(
                 Icons.local_offer_outlined,
-                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+                color: accentColor,
                 size: 18,
               ),
               const SizedBox(width: 6),
@@ -552,7 +543,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+                  color: accentColor,
                 ),
               ),
             ],
@@ -562,10 +553,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(20),
+              color: AppTheme.success.withValues(alpha: isDark ? 0.16 : 0.1),
+              borderRadius: AppTheme.roundedPill,
               border: Border.all(
-                color: isDark ? const Color(0xFF10B981).withValues(alpha: 0.35) : const Color(0xFFA7F3D0),
+                color: AppTheme.success.withValues(alpha: 0.35),
                 width: 1,
               ),
             ),
@@ -574,7 +565,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               children: [
                 Icon(
                   Icons.storefront_outlined,
-                  color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                  color: isDark ? const Color(0xFF34D399) : AppTheme.primaryBlue,
                   size: 18,
                 ),
                 const SizedBox(width: 6),
@@ -583,7 +574,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                    color: isDark ? const Color(0xFF34D399) : AppTheme.primaryBlue,
                   ),
                 ),
               ],
@@ -592,24 +583,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF451A03).withValues(alpha: 0.35) : const Color(0xFFFEF3C7),
-            borderRadius: BorderRadius.circular(20),
+            color: AppTheme.warning.withValues(alpha: isDark ? 0.16 : 0.12),
+            borderRadius: AppTheme.roundedPill,
             border: Border.all(
-              color: isDark ? const Color(0xFFF59E0B).withValues(alpha: 0.35) : const Color(0xFFFDE68A),
+              color: AppTheme.warning.withValues(alpha: 0.35),
               width: 1,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.stars_rounded, color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706), size: 18),
+              Icon(
+                Icons.stars_rounded,
+                color: isDark ? const Color(0xFFFBBF24) : AppTheme.accentIndigo,
+                size: 18,
+              ),
               const SizedBox(width: 6),
               Text(
                 '${widget.product.points} баллов',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                  color: isDark ? const Color(0xFFFBBF24) : AppTheme.accentIndigo,
                 ),
               ),
             ],
@@ -621,18 +616,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Widget _buildSectionCard(ParsedSection section) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final headerBg = isDark ? const Color(0xFF161F2E) : const Color(0xFFF8FAFC);
+    final borderColor = AppTheme.getBorderColor(context);
+    final headerBg = AppTheme.getMutedSurfaceColor(context);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
+        color: AppTheme.getCardColor(context),
+        borderRadius: AppTheme.roundedLg,
         border: Border.all(color: borderColor, width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
+            color: AppTheme.primary.withValues(alpha: isDark ? 0.2 : 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -645,14 +640,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: headerBg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppTheme.radiusLg - 1),
+              ),
               border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
             ),
             child: Row(
               children: [
                 Icon(
                   section.icon,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                  color: AppTheme.getTextSecondary(context),
                   size: 18,
                 ),
                 const SizedBox(width: 8),
@@ -662,7 +659,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                      color: AppTheme.getTextPrimary(context),
                     ),
                   ),
                 ),
@@ -707,7 +704,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             itemCount: similarProducts.length,
             itemBuilder: (context, index) {
               final similar = similarProducts[index];
-              final simImageUrl = "$_imageBaseUrl${similar.image}";
+              final simImageUrl = "${widget.repoUrl}/images/${similar.image}";
               return GestureDetector(
                 onTap: () {
                   Navigator.push(
@@ -717,6 +714,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           (context) => ProductDetailScreen(
                             product: similar,
                             allProducts: widget.allProducts,
+                            repoUrl: widget.repoUrl,
                             getCartQuantity: widget.getCartQuantity,
                             onIncrement: widget.onIncrement,
                             onDecrement: widget.onDecrement,
@@ -820,8 +818,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _buildBottomBar(BuildContext context) {
     final int qty = widget.getCartQuantity(widget.product.id);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final cardBg = Theme.of(context).cardColor;
+    final borderColor = AppTheme.getBorderColor(context);
+    final cardBg = AppTheme.getCardColor(context);
+    final textPrimary = AppTheme.getTextPrimary(context);
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -835,7 +834,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         border: Border(top: BorderSide(color: borderColor, width: 1)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
+            color: AppTheme.primary.withValues(alpha: isDark ? 0.35 : 0.05),
             blurRadius: 16,
             offset: const Offset(0, -4),
           ),
@@ -847,16 +846,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             Container(
               height: 48,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                ),
+                color: AppTheme.getMutedSurfaceColor(context),
+                borderRadius: AppTheme.roundedMd,
+                border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.remove, size: 18, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    icon: Icon(Icons.remove, size: 18, color: textPrimary),
                     onPressed: () {
                       widget.onDecrement(widget.product.id);
                       setState(() {});
@@ -870,12 +867,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        color: textPrimary,
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.add, size: 18, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    icon: Icon(Icons.add, size: 18, color: textPrimary),
                     onPressed: () {
                       widget.onIncrement(widget.product.id);
                       setState(() {});
@@ -890,10 +887,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 height: 48,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF10B981),
+                    backgroundColor: AppTheme.success,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppTheme.roundedMd,
                     ),
                     elevation: 0,
                   ),
@@ -919,10 +916,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 height: 48,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A),
+                    backgroundColor:
+                        isDark ? AppTheme.primaryBlue : AppTheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppTheme.roundedMd,
                     ),
                     elevation: 0,
                   ),
@@ -946,6 +944,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = AppScope.maybeOf(context);
+    final hidePricePoints = controller?.hidePricePoints ?? false;
+    final sendRetailPrice = controller?.sendRetailPrice ?? false;
+
     final similarProducts =
         widget.allProducts
             .where(
@@ -955,20 +957,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             )
             .toList();
 
-    final imageUrl = "$_imageBaseUrl${widget.product.image}";
+    final imageUrl = "${widget.repoUrl}/images/${widget.product.image}";
     final String priceLine;
     final String pointsLine;
-    if (_hidePricePoints) {
+    if (hidePricePoints) {
       priceLine = '';
       pointsLine = '';
-    } else if (_sendRetailPrice && widget.product.retailPrice > 0) {
+    } else if (sendRetailPrice && widget.product.retailPrice > 0) {
       priceLine = 'Цена: ${widget.product.retailPrice} ₽\n';
       pointsLine = 'Баллы: ${widget.product.points}\n';
     } else {
       priceLine = 'Цена: ${widget.product.price} ₽\n';
       pointsLine = 'Баллы: ${widget.product.points}\n';
     }
-    final String separator = (_hidePricePoints || priceLine.isEmpty) ? '\n' : '';
+    final String separator = (hidePricePoints || priceLine.isEmpty) ? '\n' : '';
 
     final shareText =
         '${widget.product.name}\n$priceLine$pointsLine$separatorОписание:\n${widget.product.description}';
@@ -1042,7 +1044,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        Center(child: _buildBadges(context)),
+                        Center(child: _buildBadges(context, sendRetailPrice)),
                         const SizedBox(height: 24),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 24.0),

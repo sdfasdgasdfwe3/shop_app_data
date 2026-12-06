@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
-import '../models.dart';
+import 'models.dart';
+import 'theme.dart';
+import 'widgets/search_bar_widget.dart';
 
 // --- Экран списка накладных ---
 class InvoicesScreen extends StatefulWidget {
@@ -72,38 +74,24 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       body: Column(
         children: [
           if (_invoices.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: 'Поиск по имени или телефону...',
-                  prefixIcon: const Icon(Icons.search, color: Colors.blue),
-                  filled: true,
-                  fillColor: Theme.of(context).cardColor,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: const BorderSide(color: Colors.blue, width: 2),
-                  ),
-                ),
-                onChanged: (value) {
-                  setState(() {
-                    _searchQuery = value;
-                  });
-                },
-              ),
+            SearchBarWidget(
+              controller: _searchController,
+              hintText: 'Поиск по имени или телефону...',
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value;
+                });
+              },
             ),
           Expanded(
             child: filteredInvoices.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'Накладные не найдены',
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: AppTheme.getTextSecondary(context),
+                      ),
                     ),
                   )
                 : ListView.builder(
@@ -131,7 +119,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 16),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: AppTheme.roundedLg,
+                          side: BorderSide(
+                            color: AppTheme.getBorderColor(context),
+                            width: 1,
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(16),
@@ -148,8 +140,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                               const SizedBox(height: 8),
                               Text(
                                 'Сумма: ${invoice['totalPrice']} ₽ | Баллы: ${invoice['totalPoints']}',
-                                style: const TextStyle(
-                                  color: Colors.blue,
+                                style: TextStyle(
+                                  color: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? AppTheme.accentBlue
+                                      : AppTheme.primaryBlue,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -228,11 +223,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                   TextButton.icon(
                                     icon: const Icon(
                                       Icons.share,
-                                      color: Colors.green,
+                                      color: AppTheme.primaryBlue,
                                     ),
                                     label: const Text(
                                       'Поделиться',
-                                      style: TextStyle(color: Colors.green),
+                                      style: TextStyle(color: AppTheme.primaryBlue),
                                     ),
                                     onPressed: () {
                                       String shareText =
@@ -315,9 +310,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.edit,
-                                          color: Colors.blue,
+                                          color: Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? AppTheme.accentBlue
+                                              : AppTheme.primaryBlue,
                                         ),
                                         tooltip: 'Изменить',
                                         onPressed: () {
@@ -349,7 +347,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                       IconButton(
                                         icon: const Icon(
                                           Icons.delete,
-                                          color: Colors.red,
+                                          color: AppTheme.error,
                                         ),
                                         tooltip: 'Удалить',
                                         onPressed: () {

@@ -1,32 +1,46 @@
 import 'package:flutter/material.dart';
-import '../../models.dart';
-import '../../item_card.dart';
 import '../../content_detail_screen.dart';
+import '../../item_card.dart';
+import '../../models.dart';
+import '../../theme.dart';
 import '../../widgets/search_bar_widget.dart';
 
-class ArticlesTab extends StatefulWidget {
-  final List<Article> appArticles;
-  final List<Article> userArticles;
+/// Shared searchable grid feed for reviews, articles, and similar content lists.
+class ContentFeedTab extends StatefulWidget {
+  final List<Article> appItems;
+  final List<Article> userItems;
   final String repoUrl;
   final bool isLoggedIn;
-  final void Function(Article article) onDeleteArticle;
+  final void Function(Article item) onDeleteItem;
   final Future<void> Function() onRefresh;
+  final String searchHint;
+  final String emptyTitle;
+  final String emptySubtitle;
+  final String detailPageTitle;
+  final IconData emptyIcon;
+  final IconData placeholderIcon;
 
-  const ArticlesTab({
+  const ContentFeedTab({
     super.key,
-    required this.appArticles,
-    required this.userArticles,
+    required this.appItems,
+    required this.userItems,
     required this.repoUrl,
     required this.isLoggedIn,
-    required this.onDeleteArticle,
+    required this.onDeleteItem,
     required this.onRefresh,
+    required this.searchHint,
+    required this.emptyTitle,
+    this.emptySubtitle = 'Попробуйте ввести другой поисковый запрос',
+    required this.detailPageTitle,
+    required this.emptyIcon,
+    required this.placeholderIcon,
   });
 
   @override
-  State<ArticlesTab> createState() => _ArticlesTabState();
+  State<ContentFeedTab> createState() => _ContentFeedTabState();
 }
 
-class _ArticlesTabState extends State<ArticlesTab> {
+class _ContentFeedTabState extends State<ContentFeedTab> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -39,30 +53,35 @@ class _ArticlesTabState extends State<ArticlesTab> {
   @override
   Widget build(BuildContext context) {
     final query = _searchQuery.trim().toLowerCase();
-    final isQueryEmpty = query.isEmpty;
-    var allArticles = [...widget.userArticles, ...widget.appArticles];
-    var filteredArticles = isQueryEmpty
-        ? allArticles
-        : allArticles.where((a) {
-            return a.title.toLowerCase().contains(query) ||
-                a.content.toLowerCase().contains(query);
-          }).toList();
+    final allItems = [...widget.userItems, ...widget.appItems];
+    final filteredItems = query.isEmpty
+        ? allItems
+        : allItems
+            .where(
+              (item) =>
+                  item.title.toLowerCase().contains(query) ||
+                  item.content.toLowerCase().contains(query),
+            )
+            .toList();
 
     return Column(
       children: [
         SearchBarWidget(
           controller: _searchController,
-          hintText: 'Поиск статей...',
+          hintText: widget.searchHint,
           onChanged: (val) => setState(() => _searchQuery = val),
         ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: widget.onRefresh,
-            child: filteredArticles.isEmpty
+            child: filteredItems.isEmpty
                 ? ListView(
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 80),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 80,
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -70,39 +89,31 @@ class _ArticlesTabState extends State<ArticlesTab> {
                               width: 64,
                               height: 64,
                               decoration: BoxDecoration(
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF1E293B)
-                                    : const Color(0xFFF1F5F9),
+                                color: AppTheme.getMutedSurfaceColor(context),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
-                                Icons.article_outlined,
+                                widget.emptyIcon,
                                 size: 32,
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
+                                color: AppTheme.getTextSecondary(context),
                               ),
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              'Статьи не найдены',
+                              widget.emptyTitle,
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
+                                color: AppTheme.getTextPrimary(context),
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Попробуйте ввести другой поисковый запрос',
+                              widget.emptySubtitle,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
+                                color: AppTheme.getTextSecondary(context),
                               ),
                             ),
                           ],
@@ -117,18 +128,20 @@ class _ArticlesTabState extends State<ArticlesTab> {
                       top: 16,
                       bottom: 120,
                     ),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
                       childAspectRatio: 0.54,
                     ),
-                    itemCount: filteredArticles.length,
+                    itemCount: filteredItems.length,
                     itemBuilder: (context, index) {
-                      final article = filteredArticles[index];
-                      final isUserAdded = widget.userArticles.any((e) => e.id == article.id);
-                      final imageUrl = article.image.isNotEmpty
-                          ? "${widget.repoUrl}/images/${article.image}"
+                      final item = filteredItems[index];
+                      final isUserAdded =
+                          widget.userItems.any((e) => e.id == item.id);
+                      final imageUrl = item.image.isNotEmpty
+                          ? "${widget.repoUrl}/images/${item.image}"
                           : "";
 
                       return ItemCard(
@@ -137,19 +150,20 @@ class _ArticlesTabState extends State<ArticlesTab> {
                             context,
                             MaterialPageRoute(
                               builder: (context) => ContentDetailScreen(
-                                item: article,
-                                pageTitle: 'Статья',
+                                item: item,
+                                pageTitle: widget.detailPageTitle,
                                 shareEmoji: '',
+                                repoUrl: widget.repoUrl,
                                 canDelete: widget.isLoggedIn && isUserAdded,
-                                onDelete: () => widget.onDeleteArticle(article),
+                                onDelete: () => widget.onDeleteItem(item),
                               ),
                             ),
                           );
                         },
                         imageUrl: imageUrl,
-                        placeholderIcon: Icons.article,
-                        title: article.title,
-                        description: article.content,
+                        placeholderIcon: widget.placeholderIcon,
+                        title: item.title,
+                        description: item.content,
                       );
                     },
                   ),

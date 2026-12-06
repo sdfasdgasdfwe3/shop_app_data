@@ -1,20 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'data_manager.dart';
-import 'main.dart';
 import 'models.dart';
 import 'screens/profile_screen.dart';
 import 'screens/tabs/cart_tab.dart';
 import 'screens/tabs/catalog_tab.dart';
 import 'screens/tabs/reviews_tab.dart';
+import 'state/app_controller.dart';
 import 'theme.dart';
 import 'widgets/settings_bottom_sheet.dart';
 
@@ -26,26 +23,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final DataManager dataManager = DataManager();
-  AppData appData = AppData(
-    products: [],
-    articles: [],
-    categories: [],
-    reviews: [],
-  );
-  UserData userData = UserData(articles: [], reviews: []);
-  List<Product> _shuffledProducts = [];
-  bool isLoading = true;
   int _selectedIndex = 0;
-  Map<String, int> _cart = {};
-  Map<String, int> _giftItems = {};
-  final int _currentAppVersion = 20;
-  bool _updateDialogShown = false;
-  bool _hidePricePoints = false;
-  bool _sendRetailPrice = false;
-
-  // Авторизация
-  bool _isLoggedIn = false;
+  AppController? _controller;
 
   String get _githubToken {
     final String reversedBase64 =
@@ -58,77 +37,41 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    _checkSavedLogin();
-    _loadSettings();
-    _loadCart();
-    _loadData();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextController = AppScope.of(context);
+    if (_controller != nextController) {
+      _controller?.removeListener(_onControllerChanged);
+      _controller = nextController;
+      _controller!.addListener(_onControllerChanged);
+      _checkPendingUpdate();
+    }
   }
 
-  Future<void> _loadSettings() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
+  @override
+  void dispose() {
+    _controller?.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    _checkPendingUpdate();
+  }
+
+  void _checkPendingUpdate() {
+    final url = _controller?.pendingUpdateUrl;
+    if (url == null || url.isEmpty) return;
+    _controller!.consumePendingUpdateUrl();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        setState(() {
-          _hidePricePoints = prefs.getBool('hide_price_points') ?? false;
-          _sendRetailPrice = prefs.getBool('send_retail_price') ?? false;
-        });
+        _showUpdateDialog(url);
       }
-    } catch (e) {
-      debugPrint('Ошибка загрузки настроек: $e');
-    }
-  }
-
-  Future<void> _checkSavedLogin() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedUser = prefs.getString('saved_auth_user');
-      if (savedUser != null && savedUser.isNotEmpty && mounted) {
-        setState(() {
-          _isLoggedIn = true;
-        });
-      }
-    } catch (e) {
-      debugPrint('Ошибка проверки логина: $e');
-    }
-  }
-
-  Future<void> _loadCart() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final cartStr = prefs.getString('cart_data');
-      if (cartStr != null && mounted) {
-        setState(() {
-          _cart = Map<String, int>.from(jsonDecode(cartStr));
-        });
-      }
-      final giftStr = prefs.getString('gift_items');
-      if (giftStr != null && mounted) {
-        setState(() {
-          _giftItems = Map<String, int>.from(jsonDecode(giftStr));
-        });
-      }
-    } catch (e) {
-      debugPrint('Ошибка загрузки корзины: $e');
-    }
-  }
-
-  Future<void> _saveCart() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('cart_data', jsonEncode(_cart));
-      await prefs.setString('gift_items', jsonEncode(_giftItems));
-    } catch (e) {
-      debugPrint('Ошибка сохранения корзины: $e');
-    }
-  }
-
-  void _addToCart(int productId, {bool showSnackbar = false}) {
-    setState(() {
-      _cart[productId.toString()] = (_cart[productId.toString()] ?? 0) + 1;
     });
-    _saveCart();
+  }
+
+  void _addToCart(AppController controller, int productId,
+      {bool showSnackbar = false}) {
+    controller.addToCart(productId);
     if (showSnackbar) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -136,71 +79,6 @@ class _HomeScreenState extends State<HomeScreen> {
           duration: Duration(seconds: 1),
         ),
       );
-    }
-  }
-
-  void _removeFromCart(int productId) {
-    setState(() {
-      final key = productId.toString();
-      if ((_cart[key] ?? 0) > 1) {
-        _cart[key] = _cart[key]! - 1;
-      } else {
-        _cart.remove(key);
-      }
-    });
-    _saveCart();
-  }
-
-  Future<void> _loadData({bool refresh = false}) async {
-    final results = await Future.wait([
-      dataManager.getLocalData(),
-      dataManager.getLocalUserData(),
-    ]);
-
-    final localData = results[0] as AppData;
-    final localUserData = results[1] as UserData;
-    if (mounted) {
-      setState(() {
-        appData = localData;
-        userData = localUserData;
-        _shuffledProducts = List.from(localData.products)..shuffle();
-        if (!refresh) {
-          isLoading = localData.products.isEmpty && localData.articles.isEmpty;
-        }
-      });
-    }
-
-    if (refresh) {
-      _syncRemoteData();
-      return;
-    }
-
-    await _syncRemoteData();
-  }
-
-  Future<void> _syncRemoteData() async {
-    final isUpdated = await dataManager.syncWithGitHub();
-    if (!mounted) return;
-
-    if (!kIsWeb &&
-        dataManager.remoteAppVersion > _currentAppVersion &&
-        !_updateDialogShown) {
-      _updateDialogShown = true;
-      _showUpdateDialog(dataManager.appUpdateUrl);
-    }
-
-    if (isUpdated) {
-      final newData = await dataManager.getLocalData();
-      final newUserData = await dataManager.getLocalUserData();
-      if (!mounted) return;
-      setState(() {
-        appData = newData;
-        userData = newUserData;
-        _shuffledProducts = List.from(newData.products)..shuffle();
-        isLoading = false;
-      });
-    } else {
-      setState(() => isLoading = false);
     }
   }
 
@@ -215,16 +93,16 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, setState) {
           return AlertDialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: AppTheme.roundedLg,
             ),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.system_update, color: AppTheme.primary),
-                SizedBox(width: 8),
+                Icon(Icons.system_update, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
                 Text(
                   'Обновление',
                   style: TextStyle(
-                    color: AppTheme.primary,
+                    color: AppTheme.getTextPrimary(context),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -241,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 20),
                   LinearProgressIndicator(
                     value: progress,
-                    color: AppTheme.primary,
+                    color: AppTheme.primaryBlue,
                   ),
                   const SizedBox(height: 8),
                   Text('${(progress * 100).toStringAsFixed(1)} %'),
@@ -337,56 +215,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _deleteContent(Article item, bool isArticle) async {
-    setState(() {
-      if (isArticle) {
-        userData.articles.removeWhere((e) => e.id == item.id);
-      } else {
-        userData.reviews.removeWhere((e) => e.id == item.id);
-      }
-    });
-
+  Future<void> _deleteContent(
+    AppController controller,
+    Article item,
+    bool isArticle,
+  ) async {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Удаление на GitHub...')),
     );
 
-    await dataManager.saveLocalUserData(userData);
-    bool success = await dataManager.uploadUserDataToGitHub(
-      userData,
-      _githubToken,
-    );
+    final success =
+        await controller.deleteContent(item, isArticle, _githubToken);
 
     if (!mounted) return;
 
-    if (success) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Удалено!')));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ошибка удаления!')),
-      );
-    }
-  }
-
-  void _openSettings() {
-    SettingsBottomSheet.show(
-      context: context,
-      hidePricePoints: _hidePricePoints,
-      sendRetailPrice: _sendRetailPrice,
-      onSettingsChanged: (newHide, newRetail) {
-        setState(() {
-          _hidePricePoints = newHide;
-          _sendRetailPrice = newRetail;
-        });
-      },
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success ? 'Удалено!' : 'Ошибка удаления!'),
+      ),
     );
   }
 
-  Widget _buildBody() {
-    if (isLoading) {
+  Widget _buildBody(AppController controller) {
+    if (controller.isLoading) {
       return const Center(
-        child: CircularProgressIndicator(color: AppTheme.primary),
+        child: CircularProgressIndicator(color: AppTheme.primaryBlue),
       );
     }
 
@@ -394,41 +247,36 @@ class _HomeScreenState extends State<HomeScreen> {
       index: _selectedIndex,
       children: [
         CatalogTab(
-          products: appData.products,
-          shuffledProducts: _shuffledProducts,
-          categories: appData.categories,
-          repoUrl: dataManager.repoUrl,
-          sendRetailPrice: _sendRetailPrice,
-          cart: _cart,
-          onAddToCart: _addToCart,
-          onRemoveFromCart: _removeFromCart,
-          onRefresh: () => _loadData(refresh: true),
+          products: controller.appData.products,
+          shuffledProducts: controller.shuffledProducts,
+          categories: controller.appData.categories,
+          repoUrl: controller.dataManager.repoUrl,
+          sendRetailPrice: controller.sendRetailPrice,
+          cart: controller.cart,
+          onAddToCart: (id, {showSnackbar = false}) =>
+              _addToCart(controller, id, showSnackbar: showSnackbar),
+          onRemoveFromCart: controller.removeFromCart,
+          onRefresh: () => controller.loadData(refresh: true),
         ),
         ReviewsTab(
-          appReviews: appData.reviews,
-          userReviews: userData.reviews,
-          repoUrl: dataManager.repoUrl,
-          isLoggedIn: _isLoggedIn,
-          onDeleteReview: (review) => _deleteContent(review, false),
-          onRefresh: () => _loadData(refresh: true),
+          appReviews: controller.appData.reviews,
+          userReviews: controller.userData.reviews,
+          repoUrl: controller.dataManager.repoUrl,
+          isLoggedIn: controller.isLoggedIn,
+          onDeleteReview: (review) => _deleteContent(controller, review, false),
+          onRefresh: () => controller.loadData(refresh: true),
         ),
         CartTab(
-          appData: appData,
-          cart: _cart,
-          giftItems: _giftItems,
-          repoUrl: dataManager.repoUrl,
-          sendRetailPrice: _sendRetailPrice,
-          onCartChanged: (newCart, newGiftItems) {
-            setState(() {
-              _cart = newCart;
-              _giftItems = newGiftItems;
-            });
-            _saveCart();
-          },
+          appData: controller.appData,
+          cart: controller.cart,
+          giftItems: controller.giftItems,
+          repoUrl: controller.dataManager.repoUrl,
+          sendRetailPrice: controller.sendRetailPrice,
+          onCartChanged: controller.setCartAndGifts,
         ),
         ProfileScreen(
           showAppBar: false,
-          onLoginStateChanged: _checkSavedLogin,
+          onLoginStateChanged: controller.refreshLoginState,
         ),
       ],
     );
@@ -436,9 +284,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = AppScope.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    int totalCartItems = _cart.values.fold(0, (sum, item) => sum + item) +
-        _giftItems.values.fold(0, (sum, item) => sum + item);
+    final totalCartItems = controller.totalCartItems;
 
     return Scaffold(
       appBar: AppBar(
@@ -448,11 +296,12 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(10),
+                color: isDark ? AppTheme.primaryNavy : AppTheme.primary,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0F172A).withValues(alpha: isDark ? 0.4 : 0.15),
+                    color: AppTheme.primary
+                        .withValues(alpha: isDark ? 0.4 : 0.15),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -471,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontWeight: FontWeight.w800,
                 fontSize: 16,
                 letterSpacing: 1.5,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: AppTheme.getTextPrimary(context),
               ),
             ),
           ],
@@ -479,37 +328,29 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_outlined, size: 20),
-            onPressed: _openSettings,
+            onPressed: () =>
+                SettingsBottomSheet.show(context: context, controller: controller),
           ),
-          ValueListenableBuilder<ThemeMode>(
-            valueListenable: themeNotifier,
-            builder: (context, currentMode, child) {
-              return IconButton(
-                icon: Icon(
-                  currentMode == ThemeMode.light
-                      ? Icons.dark_mode_outlined
-                      : Icons.light_mode_outlined,
-                  size: 20,
-                ),
-                onPressed: () {
-                  themeNotifier.value = currentMode == ThemeMode.light
-                      ? ThemeMode.dark
-                      : ThemeMode.light;
-                },
-              );
-            },
+          IconButton(
+            icon: Icon(
+              controller.themeMode == ThemeMode.light
+                  ? Icons.dark_mode_outlined
+                  : Icons.light_mode_outlined,
+              size: 20,
+            ),
+            onPressed: controller.toggleTheme,
           ),
           const SizedBox(width: 4),
         ],
       ),
-      body: _buildBody(),
+      body: _buildBody(controller),
       extendBody: true,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isDark ? AppTheme.cardDark : AppTheme.cardLight,
+          color: AppTheme.getCardColor(context),
           border: Border(
             top: BorderSide(
-              color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+              color: AppTheme.getBorderColor(context),
               width: 1,
             ),
           ),
@@ -531,8 +372,8 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           indicatorColor: isDark
-              ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
-              : const Color(0xFF2563EB).withValues(alpha: 0.1),
+              ? AppTheme.accentBlue.withValues(alpha: 0.15)
+              : AppTheme.primaryBlue.withValues(alpha: 0.1),
           destinations: [
             const NavigationDestination(
               icon: Icon(Icons.shopping_bag_outlined),
@@ -563,10 +404,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             NavigationDestination(
               icon: Icon(
-                _isLoggedIn ? Icons.account_circle_outlined : Icons.person_outline,
+                controller.isLoggedIn
+                    ? Icons.account_circle_outlined
+                    : Icons.person_outline,
               ),
               selectedIcon: Icon(
-                _isLoggedIn ? Icons.account_circle : Icons.person,
+                controller.isLoggedIn ? Icons.account_circle : Icons.person,
               ),
               label: 'Профиль',
             ),

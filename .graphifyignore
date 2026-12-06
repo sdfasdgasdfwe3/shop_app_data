@@ -1,0 +1,14 @@
+# Exclude compiled web output, build caches, and static assets from graphify
+docs/
+images/
+categories/
+shop_app/build/
+shop_app/.dart_tool/
+shop_app/windows/
+shop_app/linux/
+shop_app/macos/
+shop_app/ios/
+shop_app/android/
+data.json
+user_data.json
+products.json

@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models.dart';
 import '../../invoices_screen.dart';
+import '../../theme.dart';
 
 class CartTab extends StatelessWidget {
   final AppData appData;
@@ -36,7 +37,7 @@ class CartTab extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: AppTheme.roundedLg),
         title: Text(
           isGift ? 'Количество в подарок' : 'Оплачиваемое количество',
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -46,7 +47,7 @@ class CartTab extends StatelessWidget {
           keyboardType: TextInputType.number,
           autofocus: true,
           decoration: InputDecoration(
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            border: OutlineInputBorder(borderRadius: AppTheme.roundedMd),
             labelText: 'Введите количество',
           ),
         ),
@@ -57,9 +58,9 @@ class CartTab extends StatelessWidget {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A),
+              backgroundColor: isDark ? AppTheme.primaryBlue : AppTheme.primary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(borderRadius: AppTheme.roundedSm),
             ),
             onPressed: () {
               final val = int.tryParse(controller.text) ?? 0;
@@ -132,9 +133,9 @@ class CartTab extends StatelessWidget {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A),
+              backgroundColor: isDark ? AppTheme.primaryBlue : AppTheme.primary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(borderRadius: AppTheme.roundedSm),
             ),
             onPressed: () {
               Navigator.pop(ctx);
@@ -191,7 +192,7 @@ class CartTab extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Накладная успешно сохранена!'),
-          backgroundColor: Color(0xFF10B981),
+          backgroundColor: AppTheme.success,
         ),
       );
     }
@@ -200,7 +201,11 @@ class CartTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
+    final borderColor = AppTheme.getBorderColor(context);
+    final mutedSurface = AppTheme.getMutedSurfaceColor(context);
+    final textPrimary = AppTheme.getTextPrimary(context);
+    final textSecondary = AppTheme.getTextSecondary(context);
+    final accentColor = isDark ? AppTheme.accentBlue : AppTheme.primaryBlue;
 
     if (cart.isEmpty && giftItems.isEmpty) {
       return Center(
@@ -210,13 +215,13 @@ class CartTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                color: mutedSurface,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.shopping_bag_outlined,
                 size: 56,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color: textSecondary,
               ),
             ),
             const SizedBox(height: 16),
@@ -225,7 +230,7 @@ class CartTab extends StatelessWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: textPrimary,
               ),
             ),
             const SizedBox(height: 6),
@@ -233,7 +238,7 @@ class CartTab extends StatelessWidget {
               'Добавьте товары из каталога',
               style: TextStyle(
                 fontSize: 14,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color: textSecondary,
               ),
             ),
             const SizedBox(height: 24),
@@ -242,7 +247,7 @@ class CartTab extends StatelessWidget {
                 side: BorderSide(color: borderColor),
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppTheme.roundedMd,
                 ),
               ),
               icon: const Icon(Icons.receipt_long, size: 18),
@@ -315,7 +320,7 @@ class CartTab extends StatelessWidget {
             elevation: 0,
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: AppTheme.roundedMd,
               side: BorderSide(color: borderColor, width: 1),
             ),
             child: Padding(
@@ -324,7 +329,7 @@ class CartTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppTheme.roundedSm,
                     child: CachedNetworkImage(
                       imageUrl: "$repoUrl/images/${product.image}",
                       width: 64,
@@ -346,14 +351,14 @@ class CartTab extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color: textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '$currentPrice ₽ x $paidQty = ${currentPrice * paidQty} ₽',
                           style: TextStyle(
-                            color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+                            color: accentColor,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -378,7 +383,7 @@ class CartTab extends StatelessWidget {
                                 height: 20,
                                 child: Checkbox(
                                   value: giftQty > 0,
-                                  activeColor: const Color(0xFF10B981),
+                                  activeColor: AppTheme.success,
                                   onChanged: null,
                                 ),
                               ),
@@ -388,7 +393,7 @@ class CartTab extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: textSecondary,
                                 ),
                               ),
                             ],
@@ -461,8 +466,8 @@ class CartTab extends StatelessWidget {
                   Container(
                     height: 36,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
+                      color: mutedSurface,
+                      borderRadius: AppTheme.roundedSm,
                       border: Border.all(color: borderColor),
                     ),
                     child: Row(
@@ -472,9 +477,7 @@ class CartTab extends StatelessWidget {
                           icon: Icon(
                             Icons.remove,
                             size: 16,
-                            color: paidQty > 0
-                                ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                : (isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8)),
+                            color: paidQty > 0 ? textPrimary : textSecondary,
                           ),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -504,7 +507,7 @@ class CartTab extends StatelessWidget {
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: textPrimary,
                               ),
                             ),
                           ),
@@ -513,7 +516,7 @@ class CartTab extends StatelessWidget {
                           icon: Icon(
                             Icons.add,
                             size: 16,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color: textPrimary,
                           ),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -541,10 +544,10 @@ class CartTab extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
-              icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+              icon: const Icon(Icons.delete_outline, size: 16, color: AppTheme.error),
               label: const Text(
                 'Очистить корзину',
-                style: TextStyle(color: Color(0xFFEF4444), fontSize: 13, fontWeight: FontWeight.w500),
+                style: TextStyle(color: AppTheme.error, fontSize: 13, fontWeight: FontWeight.w500),
               ),
               onPressed: () {
                 onCartChanged({}, {});
@@ -561,14 +564,16 @@ class CartTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 130),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            color: AppTheme.getCardColor(context),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppTheme.radiusLg),
+            ),
             border: Border(
               top: BorderSide(color: borderColor, width: 1),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+                color: AppTheme.primary.withValues(alpha: isDark ? 0.3 : 0.05),
                 blurRadius: 16,
                 offset: const Offset(0, -4),
               ),
@@ -586,7 +591,7 @@ class CartTab extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: textPrimary,
                     ),
                   ),
                   Text(
@@ -594,7 +599,7 @@ class CartTab extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+                      color: accentColor,
                     ),
                   ),
                 ],
@@ -607,23 +612,21 @@ class CartTab extends StatelessWidget {
                     'Всего баллов:',
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: textSecondary,
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFFF59E0B).withValues(alpha: 0.15)
-                          : const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(12),
+                      color: AppTheme.warning.withValues(alpha: isDark ? 0.15 : 0.12),
+                      borderRadius: AppTheme.roundedSm,
                     ),
                     child: Text(
                       '$totalPoints баллов',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFFD97706),
+                        color: isDark ? const Color(0xFFFBBF24) : AppTheme.accentIndigo,
                       ),
                     ),
                   ),
@@ -634,11 +637,11 @@ class CartTab extends StatelessWidget {
                 height: 48,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A),
+                    backgroundColor: isDark ? AppTheme.primaryBlue : AppTheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppTheme.roundedMd,
                     ),
                   ),
                   icon: const Icon(Icons.receipt_long, size: 18),

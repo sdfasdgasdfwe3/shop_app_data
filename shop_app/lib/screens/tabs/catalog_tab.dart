@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models.dart';
 import '../../item_card.dart';
 import '../../product_detail_screen.dart';
+import '../../theme.dart';
 import '../../widgets/search_bar_widget.dart';
 
 class CatalogTab extends StatefulWidget {
@@ -108,17 +109,13 @@ class _CatalogTabState extends State<CatalogTab> {
                               width: 64,
                               height: 64,
                               decoration: BoxDecoration(
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF1E293B)
-                                    : const Color(0xFFF1F5F9),
+                                color: AppTheme.getMutedSurfaceColor(context),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 Icons.search_off_rounded,
                                 size: 32,
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
+                                color: AppTheme.getTextSecondary(context),
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -127,9 +124,7 @@ class _CatalogTabState extends State<CatalogTab> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
+                                color: AppTheme.getTextPrimary(context),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -138,9 +133,7 @@ class _CatalogTabState extends State<CatalogTab> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
+                                color: AppTheme.getTextSecondary(context),
                               ),
                             ),
                           ],
@@ -159,12 +152,14 @@ class _CatalogTabState extends State<CatalogTab> {
                       crossAxisCount: 2,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      childAspectRatio: 0.48,
+                      childAspectRatio: 0.63,
                     ),
                     itemCount: filteredProducts.length,
                     itemBuilder: (context, index) {
                       final product = filteredProducts[index];
-                      final imageUrl = "${widget.repoUrl}/images/${product.image}";
+                      final imageUrl = product.image.isNotEmpty
+                          ? "${widget.repoUrl}/images/${product.image}"
+                          : "";
                       final displayPrice = (widget.sendRetailPrice && product.retailPrice > 0)
                           ? product.retailPrice
                           : product.price;
@@ -177,6 +172,7 @@ class _CatalogTabState extends State<CatalogTab> {
                               builder: (context) => ProductDetailScreen(
                                 product: product,
                                 allProducts: widget.products,
+                                repoUrl: widget.repoUrl,
                                 getCartQuantity: (id) => widget.cart[id.toString()] ?? 0,
                                 onIncrement: (id) => widget.onAddToCart(id, showSnackbar: true),
                                 onDecrement: (id) => widget.onRemoveFromCart(id),
@@ -208,20 +204,20 @@ class _CatalogTabState extends State<CatalogTab> {
     required VoidCallback onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeBg = isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A);
-    final inactiveBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final inactiveText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final activeBg = isDark ? AppTheme.primaryBlue : AppTheme.primary;
+    final inactiveBg = AppTheme.getMutedSurfaceColor(context);
+    final borderColor = AppTheme.getBorderColor(context);
+    final inactiveText = AppTheme.getTextSecondary(context);
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: AppTheme.roundedPill,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? activeBg : inactiveBg,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: AppTheme.roundedPill,
           border: Border.all(
             color: isSelected ? activeBg : borderColor,
             width: 1,
@@ -229,7 +225,7 @@ class _CatalogTabState extends State<CatalogTab> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: (isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A)).withValues(alpha: 0.2),
+                    color: activeBg.withValues(alpha: 0.2),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),

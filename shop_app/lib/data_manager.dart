@@ -16,9 +16,11 @@ UserData _parseUserData(String jsonString) {
 }
 
 class DataManager {
-  // ВАЖНО: Замените на вашу прямую ссылку до папки на GitHub
-  final String repoUrl =
+  static const String defaultRepoUrl =
       "https://raw.githubusercontent.com/sdfasdgasdfwe3/shop_app_data/main";
+
+  // ВАЖНО: Замените на вашу прямую ссылку до папки на GitHub
+  final String repoUrl = defaultRepoUrl;
   final String fileName = "data.json";
   final String userFileName = "user_data.json";
 
