@@ -50,6 +50,8 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
   bool _isVerifyingSponsor = false;
   String? _sponsorError;
   Timer? _sponsorDebounceTimer;
+  final Map<String, TextEditingController> _captchaControllers = {};
+  final Set<String> _submittingCaptchaIds = {};
 
   // ===================== АНАЛИЗ ТЕРМИНАЦИЙ =====================
   bool _isLoadingTerminations = false;
@@ -87,7 +89,133 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
     _phoneController.dispose();
     _cityController.dispose();
     _passwordController.dispose();
+    for (final c in _captchaControllers.values) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  TextEditingController _captchaControllerFor(String recId) {
+    return _captchaControllers.putIfAbsent(recId, () => TextEditingController());
+  }
+
+  Uint8List? _decodeCaptchaBytes(String? dataUrl) {
+    if (dataUrl == null || dataUrl.isEmpty) return null;
+    try {
+      final idx = dataUrl.indexOf(',');
+      final b64 = idx >= 0 ? dataUrl.substring(idx + 1) : dataUrl;
+      return base64Decode(b64);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _submitRegistrationCaptcha(Map<String, dynamic> reg) async {
+    final recId = (reg['id'] ?? '').toString();
+    if (recId.isEmpty) return;
+    final ctrl = _captchaControllerFor(recId);
+    final code = ctrl.text.trim();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(backgroundColor: Colors.red, content: Text('Введите код с картинки')),
+      );
+      return;
+    }
+
+    setState(() => _submittingCaptchaIds.add(recId));
+    try {
+      final res = await http
+          .post(
+            Uri.parse('${widget.apiBaseUrl}/api/vip/submit-captcha'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'id': recId,
+              'partnerId': _cleanPartnerId,
+              'captcha': code,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (!mounted) return;
+
+      if (data['registration'] is Map) {
+        final updated = Map<String, dynamic>.from(data['registration']);
+        setState(() {
+          final idx = _registrations.indexWhere((r) => r['id'] == recId);
+          if (idx >= 0) {
+            _registrations[idx] = updated;
+          }
+          _submittingCaptchaIds.remove(recId);
+        });
+        if (updated['status'] == 'completed') {
+          ctrl.clear();
+          _showRegistrationSuccessDialog(updated);
+        } else if (updated['status'] == 'waiting_captcha') {
+          ctrl.clear();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: Colors.orange.shade800,
+              content: Text(data['error'] ?? 'Неверный код с картинки. Введите новый код.'),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: Colors.red.shade700,
+              content: Text(data['error'] ?? 'Ошибка регистрации'),
+            ),
+          );
+        }
+      } else {
+        setState(() => _submittingCaptchaIds.remove(recId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.red.shade700,
+            content: Text(data['error'] ?? 'Ошибка отправки кода'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _submittingCaptchaIds.remove(recId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: Colors.red.shade700, content: Text('Сбой сети: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _refreshRegistrationCaptcha(String recId) async {
+    if (recId.isEmpty) return;
+    setState(() => _submittingCaptchaIds.add(recId));
+    try {
+      final res = await http
+          .post(
+            Uri.parse('${widget.apiBaseUrl}/api/vip/refresh-captcha'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'id': recId, 'partnerId': _cleanPartnerId}),
+          )
+          .timeout(const Duration(seconds: 20));
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (!mounted) return;
+      setState(() {
+        _submittingCaptchaIds.remove(recId);
+        if (data['success'] == true) {
+          final idx = _registrations.indexWhere((r) => r['id'] == recId);
+          if (idx >= 0) {
+            _registrations[idx] = {
+              ..._registrations[idx],
+              'captcha': data['captcha'],
+              'error': null,
+            };
+          }
+          _captchaControllerFor(recId).clear();
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _submittingCaptchaIds.remove(recId));
+    }
   }
 
   String get _cleanPartnerId {
@@ -1965,7 +2093,9 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
   Widget _buildRegistrationCard(Map<String, dynamic> reg) {
     final status = (reg['status'] ?? '').toString();
     final isProcessing = status == 'processing';
+    final isWaitingCaptcha = status == 'waiting_captcha';
     final isFailed = status == 'failed';
+    final isCompleted = !isProcessing && !isWaitingCaptcha && !isFailed;
     final id = (reg['partnerId'] ?? '').toString();
     final fio = (reg['fio'] ?? '').toString();
     final password = (reg['password'] ?? '').toString();
@@ -1977,19 +2107,22 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
     final recId = (reg['id'] ?? '').toString();
     final progress = (reg['progress'] ?? '').toString();
     final error = (reg['error'] ?? '').toString();
+    final captchaBytes = isWaitingCaptcha ? _decodeCaptchaBytes(reg['captcha']?.toString()) : null;
+    final isSubmittingCaptcha = _submittingCaptchaIds.contains(recId);
 
     // Card border color based on status
     Color borderColor = Colors.grey.shade200;
     if (isProcessing) borderColor = Colors.blue.shade300;
+    if (isWaitingCaptcha) borderColor = Colors.amber.shade400;
     if (isFailed) borderColor = Colors.red.shade300;
-    if (!isProcessing && !isFailed) borderColor = Colors.green.shade300;
+    if (isCompleted) borderColor = Colors.green.shade300;
 
     return Card(
-      elevation: isProcessing ? 2 : 1,
+      elevation: (isProcessing || isWaitingCaptcha) ? 2 : 1,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: borderColor, width: isProcessing ? 1.5 : 1),
+        side: BorderSide(color: borderColor, width: (isProcessing || isWaitingCaptcha) ? 1.5 : 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -2019,6 +2152,26 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                         Text(
                           'Регистрация на сервере...',
                           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E3A8A)),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (isWaitingCaptcha)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.amber.shade300),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shield_outlined, size: 14, color: Colors.amber.shade900),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Введите код с картинки',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.amber.shade900),
                         ),
                       ],
                     ),
@@ -2074,7 +2227,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (!isProcessing && !isFailed) ...[
+                    if (isCompleted) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
@@ -2127,6 +2280,90 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
               ),
             ],
 
+            if (isWaitingCaptcha) ...[
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.amber.shade200),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (error.isNotEmpty) ...[
+                      Text(
+                        error,
+                        style: TextStyle(fontSize: 12, color: Colors.red.shade800, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Row(
+                      children: [
+                        if (captchaBytes != null)
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: Image.memory(captchaBytes, height: 46, fit: BoxFit.contain),
+                          )
+                        else
+                          const Text('Картинка загружается...', style: TextStyle(fontSize: 12)),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.refresh_rounded),
+                          tooltip: 'Обновить картинку',
+                          onPressed: isSubmittingCaptcha ? null : () => _refreshRegistrationCaptcha(recId),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _captchaControllerFor(recId),
+                            enabled: !isSubmittingCaptcha,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submitRegistrationCaptcha(reg),
+                            decoration: InputDecoration(
+                              hintText: 'Код с картинки',
+                              filled: true,
+                              fillColor: Colors.white,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0F766E),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: isSubmittingCaptcha ? null : () => _submitRegistrationCaptcha(reg),
+                          child: isSubmittingCaptcha
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Text('Готово', style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             if (isFailed && error.isNotEmpty) ...[
               Container(
                 margin: const EdgeInsets.symmetric(vertical: 6),
@@ -2142,7 +2379,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
               ),
             ],
 
-            if (!isProcessing && !isFailed) ...[
+            if (isCompleted) ...[
               Row(
                 children: [
                   Expanded(
@@ -2182,7 +2419,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
             if (phone.isNotEmpty || city.isNotEmpty)
               Text('$city ${phone.isNotEmpty ? '• $phone' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
 
-            if (!isProcessing && !isFailed) ...[
+            if (isCompleted) ...[
               const SizedBox(height: 10),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
