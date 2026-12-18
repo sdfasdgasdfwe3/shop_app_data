@@ -1,46 +1,46 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // ── Brand / Warm Stone & Forest Sage (Soft Lifestyle) ────────────────────────
-  static const Color primary          = Color(0xFF1C1917); // Warm Stone 900 (Gentle charcoal)
-  static const Color primaryBlue      = Color(0xFF2D6A4F); // Deep Forest Sage (Organic botanical)
-  static const Color primaryNavy      = Color(0xFF292524); // Warm Stone 800
-  static const Color accentBlue       = Color(0xFF52B788); // Soft Sage Green
-  static const Color accentIndigo     = Color(0xFFD97706); // Warm Amber Honey
+  // ── Brand / Ice Glass (Frosted Sky-Blue iOS) ────────────────────────────────
+  static const Color primary          = Color(0xFF0C4A6E); // Deep Sky 900
+  static const Color primaryBlue      = Color(0xFF0284C7); // Crisp Sky 600
+  static const Color primaryNavy      = Color(0xFF0369A1); // Sky 700
+  static const Color accentBlue       = Color(0xFF38BDF8); // Sky 400
+  static const Color accentIndigo     = Color(0xFF0EA5E9); // Sky 500
 
   // ── Backgrounds ─────────────────────────────────────────────────────────────
-  static const Color bgLight          = Color(0xFFFBFBF9); // Warm Linen / Soft Cream Canvas
-  static const Color bgDark           = Color(0xFF121212); // Deep Warm Charcoal Dark
+  static const Color bgLight          = Color(0xFFEBF5FF); // Soft Ice Sky Canvas
+  static const Color bgDark           = Color(0xFF081426); // Deep Ice Midnight
 
-  // ── Cards & Surfaces ────────────────────────────────────────────────────────
-  static const Color cardLight        = Color(0xFFFFFFFF); // Crisp Milk White
-  static const Color cardDark         = Color(0xFF1C1917); // Warm Midnight Stone
-  static const Color accentDark       = Color(0xFF292524); // Warm Stone 800
-  static const Color surfaceMutedLight= Color(0xFFF4F2EC); // Warm Oatmeal Linen
-  static const Color surfaceMutedDark = Color(0xFF292524); // Stone 800 subtle
+  // ── Cards & Surfaces (Translucent Frosted Glass) ────────────────────────────
+  static const Color cardLight        = Color(0xCCF7FBFF); // ~80% translucent ice white
+  static const Color cardDark         = Color(0xCC0F223A); // ~80% translucent midnight glass
+  static const Color accentDark       = Color(0xFF132A45);
+  static const Color surfaceMutedLight= Color(0xFFE0F2FE); // Soft Sky 100
+  static const Color surfaceMutedDark = Color(0xFF163252);
 
   // ── Text ─────────────────────────────────────────────────────────────────────
-  static const Color textPrimaryLight   = Color(0xFF1C1917); // Warm Stone 900
-  static const Color textPrimaryDark    = Color(0xFFFBFBF9); // Warm Linen Light
-  static const Color textSecondaryLight = Color(0xFF78716C); // Warm Stone 500
-  static const Color textSecondaryDark  = Color(0xFFA8A29E); // Warm Stone 400
-  static const Color textMutedLight     = Color(0xFFA8A29E); // Warm Stone 400
-  static const Color textMutedDark      = Color(0xFF78716C); // Warm Stone 500
+  static const Color textPrimaryLight   = Color(0xFF0F172A); // Deep Slate 900
+  static const Color textPrimaryDark    = Color(0xFFF0F9FF); // Ice White
+  static const Color textSecondaryLight = Color(0xFF475569); // Slate 600
+  static const Color textSecondaryDark  = Color(0xFF93C5FD); // Soft Sky 300
+  static const Color textMutedLight     = Color(0xFF64748B);
+  static const Color textMutedDark      = Color(0xFF60A5FA);
 
   // ── Status ───────────────────────────────────────────────────────────────────
   static const Color success = Color(0xFF10B981); // Emerald 500
   static const Color warning = Color(0xFFF59E0B); // Amber 500
   static const Color error   = Color(0xFFEF4444); // Rose 500
 
-  // ── Borders ──────────────────────────────────────────────────────────────────
-  static const Color borderLight = Color(0xFFE8E5DD); // Warm Soft Greige hairline
-  static const Color borderDark  = Color(0xFF2E2A27); // Deep Stone border
+  // ── Borders (Specular Glass Edges) ──────────────────────────────────────────
+  static const Color borderLight = Color(0xEBFFFFFF); // Crisp specular white
+  static const Color borderDark  = Color(0x387DD3FC); // Translucent sky glass edge
 
-  // ── Shape & Radii Design Tokens (Soft Lifestyle) ────────────────────────────
+  // ── Shape & Radii Design Tokens (Ice Glass) ─────────────────────────────────
   static const double radiusSm   = 10.0;  // Chips, badges, small buttons
   static const double radiusMd   = 14.0;  // Input fields, standard buttons, steppers
   static const double radiusLg   = 20.0;  // Product cards, containers, dialogs
-  static const double radiusXl   = 28.0;  // Bottom sheets, large modals
+  static const double radiusXl   = 28.0;  // Floating dock, bottom sheets, modals
   static const double radiusPill = 999.0; // Category pills, status pills
 
   static final BorderRadius roundedSm   = BorderRadius.circular(radiusSm);
@@ -65,45 +65,67 @@ class AppTheme {
   static Color getTextSecondary(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? textSecondaryDark : textSecondaryLight;
 
+  static BoxDecoration iceBackgroundDecoration(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (isDark) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF071324), Color(0xFF0C2240), Color(0xFF091A30)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      );
+    }
+    return const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [Color(0xFFE0F2FE), Color(0xFFF0F9FF), Color(0xFFD8EEFF)],
+        stops: [0.0, 0.48, 1.0],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+    );
+  }
+
   static BoxDecoration cardDecoration(BuildContext context, {double? radius}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
       color: isDark ? cardDark : cardLight,
       borderRadius: BorderRadius.circular(radius ?? radiusLg),
-      border: Border.all(color: isDark ? borderDark : borderLight, width: 1.0),
+      border: Border.all(color: isDark ? borderDark : borderLight, width: 1.2),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF1C1917).withValues(alpha: isDark ? 0.3 : 0.04),
-          blurRadius: 14,
-          offset: const Offset(0, 4),
+          color: (isDark ? Colors.black : const Color(0xFF0284C7))
+              .withValues(alpha: isDark ? 0.35 : 0.09),
+          blurRadius: 18,
+          offset: const Offset(0, 6),
         ),
       ],
     );
   }
 
-  // ── Gradient helpers (Soft Lifestyle Botanical Warm Shimmer) ───────────────
+  // ── Gradient helpers (Ice Glass Sky Shimmer) ────────────────────────────────
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF1C1917), Color(0xFF2D6A4F)],
+    colors: [Color(0xFF0284C7), Color(0xFF0EA5E9)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static BoxDecoration gradientBox({double radius = 14}) => BoxDecoration(
     gradient: const LinearGradient(
-      colors: [Color(0xFF1C1917), Color(0xFF2D6A4F)],
+      colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     ),
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(
-      color: Colors.white.withValues(alpha: 0.12),
+      color: Colors.white.withValues(alpha: 0.35),
       width: 1,
     ),
     boxShadow: [
       BoxShadow(
-        color: const Color(0xFF1C1917).withValues(alpha: 0.15),
-        blurRadius: 12,
-        offset: const Offset(0, 4),
+        color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+        blurRadius: 14,
+        offset: const Offset(0, 5),
       ),
     ],
   );

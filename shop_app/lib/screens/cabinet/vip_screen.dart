@@ -1000,9 +1000,15 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF081426)
+          : const Color(0xFFEBF5FF),
       appBar: AppBar(
         title: const Text('VIP - функции', style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: true,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF0C2240)
+            : const Color(0xCCF0F9FF),
         elevation: 0,
         actions: [
           IconButton(

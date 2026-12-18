@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
@@ -282,138 +283,181 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  static const List<String> _tabTitles = [
+    'Каталог',
+    'Отзывы',
+    'Корзина',
+    'Профиль',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final totalCartItems = controller.totalCartItems;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
+    return Container(
+      decoration: AppTheme.iceBackgroundDecoration(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: false,
+        extendBody: true,
+        appBar: AppBar(
+          backgroundColor: (isDark ? const Color(0xFF0A1B33) : const Color(0xFFF0F9FF))
+              .withValues(alpha: 0.72),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
+          flexibleSpace: ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: isDark
+                          ? const Color(0x337DD3FC)
+                          : Colors.white.withValues(alpha: 0.85),
+                      width: 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          title: Text(
+            _tabTitles[_selectedIndex],
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              letterSpacing: 0.2,
+              color: AppTheme.getTextPrimary(context),
+            ),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings_outlined, size: 21),
+              tooltip: 'Настройки отправки и цен',
+              onPressed: () =>
+                  SettingsBottomSheet.show(context: context, controller: controller),
+            ),
+            IconButton(
+              icon: Icon(
+                controller.themeMode == ThemeMode.light
+                    ? Icons.dark_mode_outlined
+                    : Icons.light_mode_outlined,
+                size: 21,
+              ),
+              tooltip: 'Сменить тему',
+              onPressed: controller.toggleTheme,
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: _buildBody(controller),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            child: Container(
               decoration: BoxDecoration(
-                color: isDark ? AppTheme.primaryNavy : AppTheme.primary,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                borderRadius: BorderRadius.circular(28),
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.primary
-                        .withValues(alpha: isDark ? 0.4 : 0.15),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    color: (isDark ? Colors.black : const Color(0xFF0284C7))
+                        .withValues(alpha: isDark ? 0.45 : 0.18),
+                    blurRadius: 26,
+                    offset: const Offset(0, 10),
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.all_inclusive,
-                color: Colors.white,
-                size: 20,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: isDark
+                            ? [
+                                const Color(0xCC132B4A),
+                                const Color(0xB80B1D33),
+                              ]
+                            : [
+                                Colors.white.withValues(alpha: 0.78),
+                                const Color(0xFFE0F2FE).withValues(alpha: 0.65),
+                              ],
+                      ),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0x4D7DD3FC)
+                            : Colors.white.withValues(alpha: 0.92),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: NavigationBar(
+                      height: 64,
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: (index) {
+                        setState(() {
+                          _selectedIndex = index;
+                        });
+                      },
+                      backgroundColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      indicatorColor: isDark
+                          ? AppTheme.accentBlue.withValues(alpha: 0.22)
+                          : Colors.white.withValues(alpha: 0.85),
+                      destinations: [
+                        const NavigationDestination(
+                          icon: Icon(Icons.shopping_bag_outlined),
+                          selectedIcon: Icon(Icons.shopping_bag, color: AppTheme.primaryBlue),
+                          label: 'Каталог',
+                        ),
+                        const NavigationDestination(
+                          icon: Icon(Icons.star_outline_rounded),
+                          selectedIcon: Icon(Icons.star_rounded, color: AppTheme.primaryBlue),
+                          label: 'Отзывы',
+                        ),
+                        NavigationDestination(
+                          icon: Badge(
+                            backgroundColor: AppTheme.primaryBlue,
+                            textColor: Colors.white,
+                            isLabelVisible: totalCartItems > 0,
+                            label: Text('$totalCartItems'),
+                            child: const Icon(Icons.shopping_cart_outlined),
+                          ),
+                          selectedIcon: Badge(
+                            backgroundColor: AppTheme.primaryBlue,
+                            textColor: Colors.white,
+                            isLabelVisible: totalCartItems > 0,
+                            label: Text('$totalCartItems'),
+                            child: const Icon(Icons.shopping_cart, color: AppTheme.primaryBlue),
+                          ),
+                          label: 'Корзина',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(
+                            controller.isLoggedIn
+                                ? Icons.account_circle_outlined
+                                : Icons.person_outline,
+                          ),
+                          selectedIcon: Icon(
+                            controller.isLoggedIn ? Icons.account_circle : Icons.person,
+                            color: AppTheme.primaryBlue,
+                          ),
+                          label: 'Профиль',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 10),
-            Text(
-              'INFINITY',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                letterSpacing: 1.5,
-                color: AppTheme.getTextPrimary(context),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined, size: 20),
-            onPressed: () =>
-                SettingsBottomSheet.show(context: context, controller: controller),
           ),
-          IconButton(
-            icon: Icon(
-              controller.themeMode == ThemeMode.light
-                  ? Icons.dark_mode_outlined
-                  : Icons.light_mode_outlined,
-              size: 20,
-            ),
-            onPressed: controller.toggleTheme,
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: _buildBody(controller),
-      extendBody: true,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppTheme.getCardColor(context),
-          border: Border(
-            top: BorderSide(
-              color: AppTheme.getBorderColor(context),
-              width: 1,
-            ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, -3),
-            ),
-          ],
-        ),
-        child: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (index) {
-            setState(() {
-              _selectedIndex = index;
-            });
-          },
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          indicatorColor: isDark
-              ? AppTheme.accentBlue.withValues(alpha: 0.15)
-              : AppTheme.primaryBlue.withValues(alpha: 0.1),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.shopping_bag_outlined),
-              selectedIcon: Icon(Icons.shopping_bag),
-              label: 'Каталог',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.star_outline_rounded),
-              selectedIcon: Icon(Icons.star_rounded),
-              label: 'Отзывы',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                backgroundColor: AppTheme.error,
-                textColor: Colors.white,
-                isLabelVisible: totalCartItems > 0,
-                label: Text('$totalCartItems'),
-                child: const Icon(Icons.shopping_cart_outlined),
-              ),
-              selectedIcon: Badge(
-                backgroundColor: AppTheme.error,
-                textColor: Colors.white,
-                isLabelVisible: totalCartItems > 0,
-                label: Text('$totalCartItems'),
-                child: const Icon(Icons.shopping_cart),
-              ),
-              label: 'Корзина',
-            ),
-            NavigationDestination(
-              icon: Icon(
-                controller.isLoggedIn
-                    ? Icons.account_circle_outlined
-                    : Icons.person_outline,
-              ),
-              selectedIcon: Icon(
-                controller.isLoggedIn ? Icons.account_circle : Icons.person,
-              ),
-              label: 'Профиль',
-            ),
-          ],
         ),
       ),
     );

@@ -44,12 +44,13 @@ class ItemCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.getCardColor(context),
           borderRadius: AppTheme.roundedLg,
-          border: Border.all(color: borderColor, width: 1.0),
+          border: Border.all(color: borderColor, width: 1.2),
           boxShadow: [
             BoxShadow(
-              color: AppTheme.primary.withValues(alpha: isDark ? 0.25 : 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: (isDark ? Colors.black : const Color(0xFF0284C7))
+                  .withValues(alpha: isDark ? 0.32 : 0.09),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
