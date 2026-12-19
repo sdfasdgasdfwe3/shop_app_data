@@ -1058,14 +1058,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF581C87).withValues(alpha: 0.15)
-                      : const Color(0xFFFAF5FF),
-                  borderRadius: BorderRadius.circular(12),
+                      ? const Color(0xFF0C2240).withValues(alpha: 0.6)
+                      : Colors.white.withValues(alpha: 0.68),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFFA855F7).withValues(alpha: 0.3)
-                        : const Color(0xFFE9D5FF),
-                    width: 1,
+                        ? const Color(0x4D7DD3FC)
+                        : Colors.white.withValues(alpha: 0.9),
+                    width: 1.2,
                   ),
                 ),
                 child: Column(
@@ -1075,7 +1075,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         Icon(
                           Icons.group_add,
-                          color: isDark ? const Color(0xFFC084FC) : Colors.purple,
+                          color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7),
                           size: 18,
                         ),
                         const SizedBox(width: 8),
@@ -1084,7 +1084,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? const Color(0xFFC084FC) : Colors.purple,
+                            color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1),
                           ),
                         ),
                       ],
@@ -1125,10 +1125,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             icon: const Icon(Icons.copy, size: 14),
                             label: const Text('Скопировать', style: TextStyle(fontSize: 12)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: isDark ? const Color(0xFFC084FC) : Colors.purple,
+                              foregroundColor: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7),
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               side: BorderSide(
-                                color: isDark ? const Color(0xFFA855F7) : Colors.purple,
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                               ),
                             ),
                             onPressed: () {
@@ -1145,7 +1145,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             icon: const Icon(Icons.share, size: 14),
                             label: const Text('Поделиться', style: TextStyle(fontSize: 12)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: isDark ? const Color(0xFF7E22CE) : Colors.purple,
+                              backgroundColor: isDark ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 6),
                             ),
@@ -1210,7 +1210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: _buildStatCard(
                     icon: Icons.pie_chart,
                     color: Colors.teal,
-                    title: 'ЛО (ЛИЧНЫЙ ОБЪЕМ)',
+                    title: 'ЛИЧНЫЙ ОБОРОТ',
                     value: lop,
                     subtitle: 'Разница: $lopIncrease',
                     onTap: () => Navigator.push(

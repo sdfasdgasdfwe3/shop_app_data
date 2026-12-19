@@ -32,281 +32,255 @@ class ItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = AppTheme.getBorderColor(context);
-    final mutedBg = AppTheme.getMutedSurfaceColor(context);
     final textPrimary = AppTheme.getTextPrimary(context);
     final textSecondary = AppTheme.getTextSecondary(context);
-    final accentColor = isDark ? AppTheme.accentBlue : AppTheme.primaryBlue;
-    final cleanDesc = description.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final cardBg = isDark
+        ? const Color(0xB80F223A)
+        : Colors.white.withValues(alpha: 0.72);
+    final imageBg = isDark
+        ? const Color(0xFF132A45)
+        : const Color(0xFFF0F9FF);
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: AppTheme.getCardColor(context),
-          borderRadius: AppTheme.roundedLg,
+          color: cardBg,
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: borderColor, width: 1.2),
           boxShadow: [
             BoxShadow(
               color: (isDark ? Colors.black : const Color(0xFF0284C7))
                   .withValues(alpha: isDark ? 0.32 : 0.09),
-              blurRadius: 16,
-              offset: const Offset(0, 5),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppTheme.radiusLg - 1),
-              ),
-              child: Container(
-                color: mutedBg,
-                child: imageUrl.isNotEmpty
-                    ? CachedNetworkImage(
-                        imageUrl: imageUrl,
-                        height: 130,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        memCacheWidth: 350,
-                        memCacheHeight: 350,
-                        maxWidthDiskCache: 600,
-                        maxHeightDiskCache: 600,
-                        placeholder: (context, url) => const SizedBox(
-                          height: 130,
-                          child: Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Rounded product photo with floating points pill
+                SizedBox(
+                  height: 122,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          color: imageBg,
+                          child: imageUrl.isNotEmpty
+                              ? CachedNetworkImage(
+                                  imageUrl: imageUrl,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 350,
+                                  memCacheHeight: 350,
+                                  maxWidthDiskCache: 600,
+                                  maxHeightDiskCache: 600,
+                                  placeholder: (context, url) => const Center(
+                                    child: SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppTheme.primaryBlue,
+                                      ),
+                                    ),
+                                  ),
+                                  errorWidget: (context, url, error) => Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 36,
+                                    color: textSecondary,
+                                  ),
+                                )
+                              : Icon(
+                                  placeholderIcon,
+                                  size: 40,
+                                  color: textSecondary,
+                                ),
+                        ),
+                      ),
+                      if (pointsText != null)
+                        Positioned(
+                          top: 7,
+                          right: 7,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xD90C2240)
+                                  : Colors.white.withValues(alpha: 0.88),
+                              borderRadius: AppTheme.roundedPill,
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0x4D7DD3FC)
+                                    : Colors.white,
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              pointsText!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? const Color(0xFF7DD3FC)
+                                    : const Color(0xFF075985),
+                              ),
                             ),
                           ),
                         ),
-                        errorWidget: (context, url, error) => SizedBox(
-                          height: 130,
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            size: 40,
-                            color: textSecondary,
-                          ),
-                        ),
-                      )
-                    : SizedBox(
-                        height: 130,
-                        width: double.infinity,
-                        child: Icon(
-                          placeholderIcon,
-                          size: 44,
-                          color: textSecondary,
-                        ),
-                      ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                        color: textPrimary,
-                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 9),
+                // Clean 2-line title
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.22,
+                    color: textPrimary,
+                  ),
+                ),
+                const Spacer(),
+                // Price row
+                if (priceText != null) ...[
+                  Text(
+                    priceText!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: textPrimary,
                     ),
-                    if (cleanDesc.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        cleanDesc,
-                        textAlign: TextAlign.center,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.25,
-                          color: textSecondary,
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    if (priceText != null || pointsText != null) ...[
-                      const SizedBox(height: 6),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.center,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (priceText != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: accentColor.withValues(
-                                    alpha: isDark ? 0.16 : 0.08,
-                                  ),
-                                  borderRadius: AppTheme.roundedPill,
-                                  border: Border.all(
-                                    color: accentColor.withValues(
-                                      alpha: isDark ? 0.35 : 0.25,
-                                    ),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  priceText!,
-                                  style: TextStyle(
-                                    color: accentColor,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            if (priceText != null && pointsText != null)
-                              const SizedBox(width: 6),
-                            if (pointsText != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.warning.withValues(
-                                    alpha: isDark ? 0.16 : 0.12,
-                                  ),
-                                  borderRadius: AppTheme.roundedPill,
-                                  border: Border.all(
-                                    color: AppTheme.warning.withValues(
-                                      alpha: isDark ? 0.35 : 0.3,
-                                    ),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  pointsText!,
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? const Color(0xFFFBBF24)
-                                        : AppTheme.accentIndigo,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (cartQuantity == null && priceText == null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Подробнее',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: accentColor,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                // Action button / stepper
+                if (cartQuantity != null)
+                  cartQuantity! > 0
+                      ? Container(
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF163252)
+                                : const Color(0xFFE0F2FE),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0x4D7DD3FC)
+                                  : const Color(0xFFBAE6FD),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 13,
-                            color: accentColor,
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (cartQuantity != null) ...[
-                      const SizedBox(height: 8),
-                      cartQuantity! > 0
-                          ? Container(
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: mutedBg,
-                                borderRadius: AppTheme.roundedMd,
-                                border: Border.all(color: borderColor),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.remove, size: 16),
+                                onPressed: onDecrement,
+                                padding: EdgeInsets.zero,
+                                color: AppTheme.primaryBlue,
+                                constraints: const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 36,
+                                ),
                               ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.remove, size: 16),
-                                    onPressed: onDecrement,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 38,
-                                      minHeight: 38,
-                                    ),
-                                  ),
-                                  Text(
-                                    '$cartQuantity',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                      color: textPrimary,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.add, size: 16),
-                                    onPressed: onIncrement,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 38,
-                                      minHeight: 38,
-                                    ),
+                              Text(
+                                '$cartQuantity',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  color: textPrimary,
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.add, size: 16),
+                                onPressed: onIncrement,
+                                padding: EdgeInsets.zero,
+                                color: AppTheme.primaryBlue,
+                                constraints: const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 36,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: onIncrement,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Ink(
+                              height: 36,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF0284C7),
+                                    Color(0xFF0369A1),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF0284C7)
+                                        .withValues(alpha: 0.25),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
                                   ),
                                 ],
                               ),
-                            )
-                          : SizedBox(
-                              height: 38,
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: isDark
-                                      ? AppTheme.primaryBlue
-                                      : AppTheme.primary,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  minimumSize: const Size(0, 38),
-                                  padding: EdgeInsets.zero,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: AppTheme.roundedMd,
-                                  ),
-                                ),
-                                icon: const Icon(
-                                  Icons.add_shopping_cart,
-                                  size: 16,
-                                ),
-                                onPressed: onIncrement,
-                                label: const Text(
+                              child: const Center(
+                                child: Text(
                                   'В корзину',
                                   style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                             ),
+                          ),
+                        )
+                else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Подробнее',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primaryBlue,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 14,
+                        color: AppTheme.primaryBlue,
+                      ),
                     ],
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

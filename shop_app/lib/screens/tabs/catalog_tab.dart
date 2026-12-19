@@ -152,7 +152,7 @@ class _CatalogTabState extends State<CatalogTab> {
                       crossAxisCount: 2,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      childAspectRatio: 0.63,
+                      mainAxisExtent: 274,
                     ),
                     itemCount: filteredProducts.length,
                     itemBuilder: (context, index) {
@@ -204,30 +204,42 @@ class _CatalogTabState extends State<CatalogTab> {
     required VoidCallback onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeBg = isDark ? AppTheme.primaryBlue : AppTheme.primary;
-    final inactiveBg = AppTheme.getMutedSurfaceColor(context);
-    final borderColor = AppTheme.getBorderColor(context);
-    final inactiveText = AppTheme.getTextSecondary(context);
+    final inactiveText = AppTheme.getTextPrimary(context).withValues(alpha: 0.8);
 
     return InkWell(
       onTap: onTap,
       borderRadius: AppTheme.roundedPill,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? activeBg : inactiveBg,
+          gradient: isSelected
+              ? const LinearGradient(
+                  colors: [Color(0xFF0284C7), Color(0xFF0EA5E9)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+          color: isSelected
+              ? null
+              : (isDark
+                  ? const Color(0x88132A45)
+                  : Colors.white.withValues(alpha: 0.62)),
           borderRadius: AppTheme.roundedPill,
           border: Border.all(
-            color: isSelected ? activeBg : borderColor,
+            color: isSelected
+                ? Colors.white.withValues(alpha: 0.5)
+                : (isDark
+                    ? const Color(0x387DD3FC)
+                    : Colors.white.withValues(alpha: 0.88)),
             width: 1,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: activeBg.withValues(alpha: 0.2),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
                   ),
                 ]
               : null,
@@ -236,8 +248,8 @@ class _CatalogTabState extends State<CatalogTab> {
           label,
           style: TextStyle(
             color: isSelected ? Colors.white : inactiveText,
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            fontSize: 12.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
           ),
         ),
       ),
