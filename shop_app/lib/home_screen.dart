@@ -303,21 +303,21 @@ class _HomeScreenState extends State<HomeScreen> {
         extendBodyBehindAppBar: false,
         extendBody: true,
         appBar: AppBar(
-          backgroundColor: (isDark ? const Color(0xFF0A1B33) : const Color(0xFFF0F9FF))
+          backgroundColor: (isDark ? const Color(0xFF141417) : Colors.white)
               .withValues(alpha: 0.72),
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: true,
           flexibleSpace: ClipRect(
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
               child: Container(
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
                       color: isDark
-                          ? const Color(0x337DD3FC)
-                          : Colors.white.withValues(alpha: 0.85),
+                          ? const Color(0x1FFFFFFF)
+                          : const Color(0x140A0A0B),
                       width: 1,
                     ),
                   ),
@@ -364,10 +364,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 borderRadius: BorderRadius.circular(28),
                 boxShadow: [
                   BoxShadow(
-                    color: (isDark ? Colors.black : const Color(0xFF0284C7))
-                        .withValues(alpha: isDark ? 0.45 : 0.18),
-                    blurRadius: 26,
-                    offset: const Offset(0, 10),
+                    color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.14),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
                   ),
                 ],
               ),
@@ -382,19 +381,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         end: Alignment.bottomCenter,
                         colors: isDark
                             ? [
-                                const Color(0xCC132B4A),
-                                const Color(0xB80B1D33),
+                                const Color(0xCC26262C),
+                                const Color(0xB8101014),
                               ]
                             : [
-                                Colors.white.withValues(alpha: 0.78),
-                                const Color(0xFFE0F2FE).withValues(alpha: 0.65),
+                                Colors.white.withValues(alpha: 0.84),
+                                const Color(0xFFF4F4F6).withValues(alpha: 0.70),
                               ],
                       ),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
                         color: isDark
-                            ? const Color(0x4D7DD3FC)
-                            : Colors.white.withValues(alpha: 0.92),
+                            ? const Color(0x2EFFFFFF)
+                            : Colors.white.withValues(alpha: 0.94),
                         width: 1.2,
                       ),
                     ),
@@ -409,33 +408,42 @@ class _HomeScreenState extends State<HomeScreen> {
                       backgroundColor: Colors.transparent,
                       surfaceTintColor: Colors.transparent,
                       indicatorColor: isDark
-                          ? AppTheme.accentBlue.withValues(alpha: 0.22)
-                          : Colors.white.withValues(alpha: 0.85),
+                          ? const Color(0xFFFAFAFA)
+                          : const Color(0xFF0A0A0B),
                       destinations: [
-                        const NavigationDestination(
-                          icon: Icon(Icons.shopping_bag_outlined),
-                          selectedIcon: Icon(Icons.shopping_bag, color: AppTheme.primaryBlue),
+                        NavigationDestination(
+                          icon: const Icon(Icons.shopping_bag_outlined),
+                          selectedIcon: Icon(
+                            Icons.shopping_bag,
+                            color: isDark ? const Color(0xFF09090B) : Colors.white,
+                          ),
                           label: 'Каталог',
                         ),
-                        const NavigationDestination(
-                          icon: Icon(Icons.star_outline_rounded),
-                          selectedIcon: Icon(Icons.star_rounded, color: AppTheme.primaryBlue),
+                        NavigationDestination(
+                          icon: const Icon(Icons.star_outline_rounded),
+                          selectedIcon: Icon(
+                            Icons.star_rounded,
+                            color: isDark ? const Color(0xFF09090B) : Colors.white,
+                          ),
                           label: 'Отзывы',
                         ),
                         NavigationDestination(
                           icon: Badge(
-                            backgroundColor: AppTheme.primaryBlue,
-                            textColor: Colors.white,
+                            backgroundColor: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
+                            textColor: isDark ? const Color(0xFF09090B) : Colors.white,
                             isLabelVisible: totalCartItems > 0,
                             label: Text('$totalCartItems'),
                             child: const Icon(Icons.shopping_cart_outlined),
                           ),
                           selectedIcon: Badge(
-                            backgroundColor: AppTheme.primaryBlue,
-                            textColor: Colors.white,
+                            backgroundColor: isDark ? const Color(0xFF09090B) : Colors.white,
+                            textColor: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                             isLabelVisible: totalCartItems > 0,
                             label: Text('$totalCartItems'),
-                            child: const Icon(Icons.shopping_cart, color: AppTheme.primaryBlue),
+                            child: Icon(
+                              Icons.shopping_cart,
+                              color: isDark ? const Color(0xFF09090B) : Colors.white,
+                            ),
                           ),
                           label: 'Корзина',
                         ),
@@ -447,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           selectedIcon: Icon(
                             controller.isLoggedIn ? Icons.account_circle : Icons.person,
-                            color: AppTheme.primaryBlue,
+                            color: isDark ? const Color(0xFF09090B) : Colors.white,
                           ),
                           label: 'Профиль',
                         ),

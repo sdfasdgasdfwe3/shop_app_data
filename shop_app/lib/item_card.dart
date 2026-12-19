@@ -35,11 +35,13 @@ class ItemCard extends StatelessWidget {
     final textPrimary = AppTheme.getTextPrimary(context);
     final textSecondary = AppTheme.getTextSecondary(context);
     final cardBg = isDark
-        ? const Color(0xB80F223A)
-        : Colors.white.withValues(alpha: 0.72);
+        ? const Color(0x1CFFFFFF)
+        : Colors.white.withValues(alpha: 0.74);
     final imageBg = isDark
-        ? const Color(0xFF132A45)
-        : const Color(0xFFF0F9FF);
+        ? const Color(0x14FFFFFF)
+        : const Color(0x0D0A0A0B);
+    final accentBg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B);
+    final accentFg = isDark ? const Color(0xFF09090B) : Colors.white;
 
     return GestureDetector(
       onTap: onTap,
@@ -50,8 +52,7 @@ class ItemCard extends StatelessWidget {
           border: Border.all(color: borderColor, width: 1.2),
           boxShadow: [
             BoxShadow(
-              color: (isDark ? Colors.black : const Color(0xFF0284C7))
-                  .withValues(alpha: isDark ? 0.32 : 0.09),
+              color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.07),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
@@ -64,81 +65,41 @@ class ItemCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Rounded product photo with floating points pill
-                SizedBox(
-                  height: 122,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          color: imageBg,
-                          child: imageUrl.isNotEmpty
-                              ? CachedNetworkImage(
-                                  imageUrl: imageUrl,
-                                  fit: BoxFit.cover,
-                                  memCacheWidth: 350,
-                                  memCacheHeight: 350,
-                                  maxWidthDiskCache: 600,
-                                  maxHeightDiskCache: 600,
-                                  placeholder: (context, url) => const Center(
-                                    child: SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppTheme.primaryBlue,
-                                      ),
-                                    ),
-                                  ),
-                                  errorWidget: (context, url, error) => Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 36,
-                                    color: textSecondary,
-                                  ),
-                                )
-                              : Icon(
-                                  placeholderIcon,
-                                  size: 40,
-                                  color: textSecondary,
+                // Clean product photo (NO points overlay!)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    height: 122,
+                    color: imageBg,
+                    child: imageUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 350,
+                            memCacheHeight: 350,
+                            maxWidthDiskCache: 600,
+                            maxHeightDiskCache: 600,
+                            placeholder: (context, url) => Center(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: textPrimary,
                                 ),
-                        ),
-                      ),
-                      if (pointsText != null)
-                        Positioned(
-                          top: 7,
-                          right: 7,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xD90C2240)
-                                  : Colors.white.withValues(alpha: 0.88),
-                              borderRadius: AppTheme.roundedPill,
-                              border: Border.all(
-                                color: isDark
-                                    ? const Color(0x4D7DD3FC)
-                                    : Colors.white,
-                                width: 0.8,
                               ),
                             ),
-                            child: Text(
-                              pointsText!,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isDark
-                                    ? const Color(0xFF7DD3FC)
-                                    : const Color(0xFF075985),
-                              ),
+                            errorWidget: (context, url, error) => Icon(
+                              Icons.broken_image_outlined,
+                              size: 36,
+                              color: textSecondary,
                             ),
+                          )
+                        : Icon(
+                            placeholderIcon,
+                            size: 40,
+                            color: textSecondary,
                           ),
-                        ),
-                    ],
                   ),
                 ),
                 const SizedBox(height: 9),
@@ -155,17 +116,54 @@ class ItemCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                // Price row
-                if (priceText != null) ...[
-                  Text(
-                    priceText!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: textPrimary,
-                    ),
+                // Price on left, points pill on right (same row)
+                if (priceText != null || pointsText != null) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (priceText != null)
+                        Flexible(
+                          child: Text(
+                            priceText!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: textPrimary,
+                            ),
+                          ),
+                        ),
+                      if (pointsText != null) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0x1FFFFFFF)
+                                : const Color(0x0D0A0A0B),
+                            borderRadius: AppTheme.roundedPill,
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0x2EFFFFFF)
+                                  : const Color(0x1A0A0A0B),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Text(
+                            pointsText!,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -176,13 +174,13 @@ class ItemCard extends StatelessWidget {
                           height: 36,
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF163252)
-                                : const Color(0xFFE0F2FE),
+                                ? const Color(0x1CFFFFFF)
+                                : const Color(0x0D0A0A0B),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: isDark
-                                  ? const Color(0x4D7DD3FC)
-                                  : const Color(0xFFBAE6FD),
+                                  ? const Color(0x2EFFFFFF)
+                                  : const Color(0x1F0A0A0B),
                             ),
                           ),
                           child: Row(
@@ -192,7 +190,7 @@ class ItemCard extends StatelessWidget {
                                 icon: const Icon(Icons.remove, size: 16),
                                 onPressed: onDecrement,
                                 padding: EdgeInsets.zero,
-                                color: AppTheme.primaryBlue,
+                                color: textPrimary,
                                 constraints: const BoxConstraints(
                                   minWidth: 36,
                                   minHeight: 36,
@@ -210,7 +208,7 @@ class ItemCard extends StatelessWidget {
                                 icon: const Icon(Icons.add, size: 16),
                                 onPressed: onIncrement,
                                 padding: EdgeInsets.zero,
-                                color: AppTheme.primaryBlue,
+                                color: textPrimary,
                                 constraints: const BoxConstraints(
                                   minWidth: 36,
                                   minHeight: 36,
@@ -227,29 +225,21 @@ class ItemCard extends StatelessWidget {
                             child: Ink(
                               height: 36,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF0284C7),
-                                    Color(0xFF0369A1),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
+                                color: accentBg,
                                 borderRadius: BorderRadius.circular(12),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF0284C7)
-                                        .withValues(alpha: 0.25),
+                                    color: Colors.black.withValues(alpha: 0.16),
                                     blurRadius: 10,
                                     offset: const Offset(0, 3),
                                   ),
                                 ],
                               ),
-                              child: const Center(
+                              child: Center(
                                 child: Text(
                                   'В корзину',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: accentFg,
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -262,19 +252,19 @@ class ItemCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         'Подробнее',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.primaryBlue,
+                          color: textPrimary,
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         Icons.arrow_forward_rounded,
                         size: 14,
-                        color: AppTheme.primaryBlue,
+                        color: textPrimary,
                       ),
                     ],
                   ),

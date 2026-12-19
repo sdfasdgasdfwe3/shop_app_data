@@ -213,31 +213,24 @@ class _CatalogTabState extends State<CatalogTab> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? const LinearGradient(
-                  colors: [Color(0xFF0284C7), Color(0xFF0EA5E9)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
           color: isSelected
-              ? null
+              ? (isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B))
               : (isDark
-                  ? const Color(0x88132A45)
-                  : Colors.white.withValues(alpha: 0.62)),
+                  ? const Color(0x1CFFFFFF)
+                  : Colors.white.withValues(alpha: 0.72)),
           borderRadius: AppTheme.roundedPill,
           border: Border.all(
             color: isSelected
-                ? Colors.white.withValues(alpha: 0.5)
+                ? (isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B))
                 : (isDark
-                    ? const Color(0x387DD3FC)
-                    : Colors.white.withValues(alpha: 0.88)),
+                    ? const Color(0x29FFFFFF)
+                    : Colors.white.withValues(alpha: 0.9)),
             width: 1,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+                    color: Colors.black.withValues(alpha: 0.18),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -247,7 +240,9 @@ class _CatalogTabState extends State<CatalogTab> {
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? Colors.white : inactiveText,
+            color: isSelected
+                ? (isDark ? const Color(0xFF09090B) : Colors.white)
+                : inactiveText,
             fontSize: 12.5,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
           ),

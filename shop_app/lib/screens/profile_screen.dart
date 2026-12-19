@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'cabinet/accounts_screen.dart';
 import 'cabinet/downline_screen.dart';
 import 'cabinet/sales_history_screen.dart';
-import 'cabinet/upline_screen.dart';
 import 'cabinet/vip_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -1058,12 +1057,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF0C2240).withValues(alpha: 0.6)
-                      : Colors.white.withValues(alpha: 0.68),
-                  borderRadius: BorderRadius.circular(18),
+                      ? const Color(0x1CFFFFFF)
+                      : Colors.white.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0x4D7DD3FC)
+                        ? const Color(0x29FFFFFF)
                         : Colors.white.withValues(alpha: 0.9),
                     width: 1.2,
                   ),
@@ -1075,7 +1074,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         Icon(
                           Icons.group_add,
-                          color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                           size: 18,
                         ),
                         const SizedBox(width: 8),
@@ -1084,7 +1083,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1),
+                            color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                           ),
                         ),
                       ],
@@ -1125,10 +1124,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             icon: const Icon(Icons.copy, size: 14),
                             label: const Text('Скопировать', style: TextStyle(fontSize: 12)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7),
+                              foregroundColor: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               side: BorderSide(
-                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                                color: isDark ? const Color(0x4DFFFFFF) : const Color(0x330A0A0B),
                               ),
                             ),
                             onPressed: () {
@@ -1145,8 +1144,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             icon: const Icon(Icons.share, size: 14),
                             label: const Text('Поделиться', style: TextStyle(fontSize: 12)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: isDark ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
-                              foregroundColor: Colors.white,
+                              backgroundColor: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
+                              foregroundColor: isDark ? const Color(0xFF09090B) : Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 6),
                             ),
                             onPressed: () {
@@ -1275,18 +1274,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (ctx) => DownlineScreen(user: _savedUser!, apiBaseUrl: apiBaseUrl),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _buildCabinetQuickLink(
-              icon: Icons.supervisor_account,
-              title: 'Вышестоящие участники (Спонсоры)',
-              subtitle: 'Цепочка наставников вплоть до руководства компании',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (ctx) => UplineScreen(user: _savedUser!, apiBaseUrl: apiBaseUrl),
                 ),
               ),
             ),

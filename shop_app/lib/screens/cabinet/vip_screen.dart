@@ -1001,14 +1001,14 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF081426)
-          : const Color(0xFFEBF5FF),
+          ? const Color(0xFF09090B)
+          : const Color(0xFFF5F5F7),
       appBar: AppBar(
         title: const Text('VIP - функции', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF0C2240)
-            : const Color(0xCCF0F9FF),
+            ? const Color(0xCC141417)
+            : const Color(0xCCFFFFFF),
         elevation: 0,
         actions: [
           IconButton(
@@ -1794,10 +1794,18 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(8),
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0x1CFFFFFF)
+                              : const Color(0x0D0A0A0B),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.bolt_rounded, color: Color(0xFF1E3A8A), size: 22),
+                        child: Icon(
+                          Icons.person_add_alt_1_rounded,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : const Color(0xFF0A0A0B),
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
@@ -1805,11 +1813,12 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Автоматическая регистрация',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              'Введите данные для регистрации нового пользователя',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                             ),
+                            SizedBox(height: 2),
                             Text(
-                              'Сервер сам решит капчу и зарегистрирует партнера на сайте Инфинити',
+                              'Почта и пин-код подтверждаются автоматически, затем введите код с картинки',
                               style: TextStyle(fontSize: 12, color: Colors.black54),
                             ),
                           ],
