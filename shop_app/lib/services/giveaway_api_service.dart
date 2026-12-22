@@ -106,4 +106,22 @@ class GiveawayApiService {
     } catch (_) {}
     return null;
   }
+
+  /// Deletes a giveaway on the server.
+  Future<bool> deleteGiveaway(String giveawayId) async {
+    try {
+      final res = await _client
+          .delete(
+            Uri.parse(
+              '$baseUrl/api/vip/giveaways/${Uri.encodeComponent(giveawayId)}',
+            ),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes));
+        return data is Map && data['success'] == true;
+      }
+    } catch (_) {}
+    return false;
+  }
 }
