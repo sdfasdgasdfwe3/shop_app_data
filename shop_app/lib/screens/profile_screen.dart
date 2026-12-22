@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/cabinet_api_service.dart';
 import 'cabinet/accounts_screen.dart';
 import 'cabinet/downline_screen.dart';
 import 'cabinet/sales_history_screen.dart';
 import 'cabinet/vip_screen.dart';
+import 'widgets/profile_widgets.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool showAppBar;
@@ -27,6 +28,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   static const String apiBaseUrl = 'https://znam.space';
+  final CabinetApiService _api = CabinetApiService(baseUrl: apiBaseUrl);
 
   Map<String, dynamic>? _savedUser;
   bool _isLoadingUser = true;
@@ -128,19 +130,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_savedUser == null) return;
     setState(() => _isRefreshingCabinet = true);
     try {
-      final ticket = _savedUser!['ticket'] ?? _savedUser!['partnersTicket'] ?? '';
-      final guid = _savedUser!['partnersGuid'] ?? '';
-      final utckt = _savedUser!['usersTicket'] ?? _savedUser!['utckt'] ?? '';
-      final login = _savedUser!['login'] ?? _savedUser!['email'] ?? _savedUser!['partnerId'] ?? '';
-      final password = _savedUser!['password'] ?? '';
-
-      final url = Uri.parse(
-        '$apiBaseUrl/api/cabinet?ticket=$ticket&guid=$guid&utckt=$utckt&login=${Uri.encodeComponent(login)}&password=${Uri.encodeComponent(password)}',
-      );
-      final response = await http.get(url).timeout(const Duration(seconds: 25));
+      final data = await _api.fetchCabinetStats(_savedUser!);
       if (!mounted) return;
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      if (data['success'] == true) {
+      if (data != null) {
         final updated = Map<String, dynamic>.from(_savedUser!);
         if (data['referralLink'] != null && (data['referralLink'] as String).isNotEmpty) {
           updated['referralLink'] = data['referralLink'];
@@ -202,38 +194,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
-      final response = await http
-          .post(
-            Uri.parse('$apiBaseUrl/api/login'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'username': username,
-              'password': password,
-            }),
-          )
-          .timeout(const Duration(seconds: 40));
-
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      if (data['success'] == true && data['user'] != null) {
-        final userData = Map<String, dynamic>.from(data['user']);
-        userData['password'] = password;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('saved_auth_user', jsonEncode(userData));
-        if (mounted) {
-          setState(() {
-            _savedUser = userData;
-            _isLoggingIn = false;
-          });
-          widget.onLoginStateChanged?.call();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Вход выполнен! Добро пожаловать, ${_savedUser?['partnerFio'] ?? _savedUser?['partnerName'] ?? _savedUser?['partnerId'] ?? username}'),
-              backgroundColor: Colors.green.shade700,
-            ),
-          );
-        }
-      } else {
-        throw Exception(data['error'] ?? 'Неверный логин или пароль');
+      final userData = await _api.login(username, password);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('saved_auth_user', jsonEncode(userData));
+      if (mounted) {
+        setState(() {
+          _savedUser = userData;
+          _isLoggingIn = false;
+        });
+        widget.onLoginStateChanged?.call();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Вход выполнен! Добро пожаловать, ${_savedUser?['partnerFio'] ?? _savedUser?['partnerName'] ?? _savedUser?['partnerId'] ?? username}'),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -264,21 +239,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
-      final response = await http
-          .get(Uri.parse('$apiBaseUrl/api/session'))
-          .timeout(const Duration(seconds: 200));
-
-      final data = jsonDecode(response.body);
-      if (data['success'] == true) {
-        setState(() {
-          _sessionId = data['sessionId'];
-          _activeEmail = data['email'];
-          _captchaBase64 = data['captcha'];
-          _isInitializingAuto = false;
-        });
-      } else {
-        throw Exception(data['error'] ?? 'Не удалось получить код на временную почту');
-      }
+      final data = await _api.createRegistrationSession();
+      setState(() {
+        _sessionId = data['sessionId'];
+        _activeEmail = data['email'];
+        _captchaBase64 = data['captcha'];
+        _isInitializingAuto = false;
+      });
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -327,13 +294,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
-      final sessParam = _sessionId != null ? '&sessionId=$_sessionId' : '';
-      final response = await http
-          .get(Uri.parse('$apiBaseUrl/api/sponsor?sid=${Uri.encodeComponent(cleaned)}$sessParam'))
-          .timeout(const Duration(seconds: 10));
+      final data = await _api.checkSponsor(cleaned, sessionId: _sessionId);
       if (!mounted) return;
-
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data['success'] == true &&
           data['sponsorFio'] != null &&
           (data['sponsorFio'] as String).isNotEmpty) {
@@ -362,14 +324,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _reloadCaptcha() async {
     if (_sessionId == null) return;
     try {
-      final response = await http
-          .get(Uri.parse('$apiBaseUrl/api/captcha?sessionId=$_sessionId'))
-          .timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-      if (data['success'] == true && data['captcha'] != null) {
+      final captcha = await _api.reloadCaptcha(_sessionId!);
+      if (captcha != null && mounted) {
         setState(() {
-          _captchaBase64 = data['captcha'];
+          _captchaBase64 = captcha;
           _captchaController.clear();
         });
       }
@@ -406,15 +364,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'captcha': _captchaController.text.trim(),
       };
 
-      final response = await http
-          .post(
-            Uri.parse('$apiBaseUrl/api/register'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(payload),
-          )
-          .timeout(const Duration(seconds: 30));
-
-      final data = jsonDecode(response.body);
+      final data = await _api.register(payload);
 
       if (data['success'] == true) {
         final partnerId = (data['partnerId'] ?? '').toString().trim();
@@ -556,7 +506,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: _savedUser != null
                     ? _buildProfileCard()
-                    : _buildLoginCard(),
+                    : ProfileLoginCard(
+                        formKey: _loginFormKey,
+                        usernameController: _loginUsernameController,
+                        passwordController: _loginPasswordController,
+                        obscurePassword: _loginObscurePassword,
+                        isLoggingIn: _isLoggingIn,
+                        errorMessage: _loginErrorMessage,
+                        onToggleObscurePassword: () => setState(
+                          () => _loginObscurePassword = !_loginObscurePassword,
+                        ),
+                        onSubmit: _submitLogin,
+                      ),
               ),
             ),
           );
@@ -931,8 +892,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 CircleAvatar(
                   radius: 26,
-                  backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
-                  child: const Icon(Icons.person, size: 28, color: Colors.white),
+                  backgroundColor: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
+                  child: Icon(
+                    Icons.person,
+                    size: 28,
+                    color: isDark ? const Color(0xFF09090B) : Colors.white,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -945,25 +910,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.3) : const Color(0xFFBFDBFE),
-                          ),
+                          color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.workspace_premium, size: 13, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8)),
+                            Icon(
+                              Icons.workspace_premium,
+                              size: 13,
+                              color: isDark ? const Color(0xFF09090B) : Colors.white,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               'Квалификация: $qualification',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+                                color: isDark ? const Color(0xFF09090B) : Colors.white,
                               ),
                             ),
                           ],
@@ -993,13 +959,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(12),
+                      ? const Color(0x1CFFFFFF)
+                      : Colors.white.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                        : const Color(0xFFBFDBFE),
+                        ? const Color(0x29FFFFFF)
+                        : Colors.white.withValues(alpha: 0.9),
+                    width: 1.2,
                   ),
                 ),
                 child: Row(
@@ -1012,7 +979,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           'Ваш ID партнера',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -1021,8 +988,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           partnerId,
                           style: TextStyle(
                             fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                             letterSpacing: 1.2,
                           ),
                         ),
@@ -1031,7 +998,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     IconButton(
                       icon: Icon(
                         Icons.copy,
-                        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                        color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                       ),
                       tooltip: 'Скопировать ID партнера',
                       onPressed: () {
@@ -1176,9 +1143,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _buildStatCard(
+                  child: ProfileStatCard(
                     icon: Icons.work_outline,
-                    color: Colors.blue,
+                    color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                     title: 'РЕКРУТЫ',
                     value: partnersCount,
                     subtitle: 'Разница: $partnersCountIncrease',
@@ -1192,9 +1159,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _buildStatCard(
+                  child: ProfileStatCard(
                     icon: Icons.card_giftcard,
-                    color: Colors.orange.shade800,
+                    color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                     title: 'БОНУС',
                     value: bonus,
                     subtitle: 'Разница: $bonusIncrease',
@@ -1206,9 +1173,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _buildStatCard(
+                  child: ProfileStatCard(
                     icon: Icons.pie_chart,
-                    color: Colors.teal,
+                    color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                     title: 'ЛИЧНЫЙ ОБОРОТ',
                     value: lop,
                     subtitle: 'Разница: $lopIncrease',
@@ -1222,9 +1189,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _buildStatCard(
+                  child: ProfileStatCard(
                     icon: Icons.account_balance_wallet,
-                    color: Colors.green.shade700,
+                    color: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
                     title: 'ОСТАТОК',
                     value: stock,
                     subtitle: 'Счета и баланс',
@@ -1254,7 +1221,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            _buildCabinetQuickLink(
+            ProfileCabinetQuickLink(
               icon: Icons.account_balance_wallet,
               title: 'Мои счета',
               subtitle: 'Баланс, лицевые счета и история операций',
@@ -1266,7 +1233,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            _buildCabinetQuickLink(
+            ProfileCabinetQuickLink(
               icon: Icons.account_tree,
               title: 'Нижестоящие участники (Структура)',
               subtitle: 'Вся глубина команды, поиск, уровни и ЛО',
@@ -1278,7 +1245,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            _buildCabinetQuickLink(
+            ProfileCabinetQuickLink(
               icon: Icons.shopping_bag_outlined,
               title: 'История заказов',
               subtitle: 'Накладные, баллы (ЛО), склады и статусы',
@@ -1290,7 +1257,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            _buildCabinetQuickLink(
+            ProfileCabinetQuickLink(
               icon: Icons.workspace_premium_rounded,
               title: 'VIP - функции',
               subtitle: 'Калькулятор дохода, квалификации и VIP-инструменты',
@@ -1312,347 +1279,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatCard({
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String value,
-    required String subtitle,
-    VoidCallback? onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final cardBg = Theme.of(context).cardColor;
-
-    final content = Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 14, color: color),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (onTap != null)
-                Icon(
-                  Icons.chevron_right,
-                  size: 14,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-
-    if (onTap != null) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: content,
-      );
-    }
-    return content;
-  }
-
-  Widget _buildCabinetQuickLink({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    required VoidCallback onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0),
-            width: 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1E293B)
-                    : const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  if (subtitle != null && subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isDark ? const Color(0xFFA1A1AA) : Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios,
-              size: 12,
-              color: isDark ? const Color(0xFF71717A) : Colors.grey.shade400,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLoginCard() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: borderColor, width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _loginFormKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E293B)
-                        : const Color(0xFFEFF6FF),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                          : const Color(0xFFBFDBFE),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.lock_outline_rounded,
-                    size: 38,
-                    color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Вход в личный кабинет',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Авторизуйтесь, используя ID партнера, логин или E-mail и пароль.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-              ),
-              if (_loginErrorMessage != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _loginErrorMessage!,
-                          style: const TextStyle(
-                            color: Color(0xFFDC2626),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _loginUsernameController,
-                style: const TextStyle(fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'ID партнера, логин или E-mail',
-                  hintText: 'Например, 5318 или partner@mail.ru',
-                  prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                ),
-                validator: (val) => (val == null || val.trim().isEmpty)
-                    ? 'Введите логин, ID партнера или E-mail'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _loginPasswordController,
-                obscureText: _loginObscurePassword,
-                style: const TextStyle(fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'Пароль',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _loginObscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                      size: 20,
-                    ),
-                    onPressed: () => setState(() => _loginObscurePassword = !_loginObscurePassword),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                ),
-                validator: (val) => (val == null || val.trim().isEmpty) ? 'Введите пароль' : null,
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: _isLoggingIn ? null : _submitLogin,
-                  child: _isLoggingIn
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text(
-                          'Войти в личный кабинет',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.shield_outlined,
-                      size: 16,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Регистрация новых партнеров доступна в VIP-разделе для авторизованных пользователей с VIP-доступом.',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

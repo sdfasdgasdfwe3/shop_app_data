@@ -152,7 +152,7 @@ class _CatalogTabState extends State<CatalogTab> {
                       crossAxisCount: 2,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      mainAxisExtent: 274,
+                      mainAxisExtent: 364,
                     ),
                     itemCount: filteredProducts.length,
                     itemBuilder: (context, index) {

@@ -103,18 +103,36 @@ class ItemCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 9),
-                // Clean 2-line title
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.22,
-                    color: textPrimary,
+                // Centered 2-line title
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.22,
+                      color: textPrimary,
+                    ),
                   ),
                 ),
+                if (description.trim().isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    description.replaceAll(RegExp(r'\s+'), ' ').trim(),
+                    textAlign: TextAlign.center,
+                    maxLines: 6,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.25,
+                      color: textSecondary,
+                    ),
+                  ),
+                ],
                 const Spacer(),
                 // Price on left, points pill on right (same row)
                 if (priceText != null || pointsText != null) ...[

@@ -397,73 +397,126 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 1.2,
                       ),
                     ),
-                    child: NavigationBar(
-                      height: 64,
-                      selectedIndex: _selectedIndex,
-                      onDestinationSelected: (index) {
-                        setState(() {
-                          _selectedIndex = index;
-                        });
-                      },
-                      backgroundColor: Colors.transparent,
-                      surfaceTintColor: Colors.transparent,
-                      indicatorColor: isDark
-                          ? const Color(0xFFFAFAFA)
-                          : const Color(0xFF0A0A0B),
-                      destinations: [
-                        NavigationDestination(
-                          icon: const Icon(Icons.shopping_bag_outlined),
-                          selectedIcon: Icon(
-                            Icons.shopping_bag,
-                            color: isDark ? const Color(0xFF09090B) : Colors.white,
-                          ),
+                    padding: const EdgeInsets.all(6),
+                    child: Row(
+                      children: [
+                        _buildGlassDockItem(
+                          context: context,
+                          index: 0,
                           label: 'Каталог',
+                          icon: Icons.shopping_bag_outlined,
+                          selectedIcon: Icons.shopping_bag,
+                          isDark: isDark,
                         ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.star_outline_rounded),
-                          selectedIcon: Icon(
-                            Icons.star_rounded,
-                            color: isDark ? const Color(0xFF09090B) : Colors.white,
-                          ),
+                        _buildGlassDockItem(
+                          context: context,
+                          index: 1,
                           label: 'Отзывы',
+                          icon: Icons.star_outline_rounded,
+                          selectedIcon: Icons.star_rounded,
+                          isDark: isDark,
                         ),
-                        NavigationDestination(
-                          icon: Badge(
-                            backgroundColor: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
-                            textColor: isDark ? const Color(0xFF09090B) : Colors.white,
-                            isLabelVisible: totalCartItems > 0,
-                            label: Text('$totalCartItems'),
-                            child: const Icon(Icons.shopping_cart_outlined),
-                          ),
-                          selectedIcon: Badge(
-                            backgroundColor: isDark ? const Color(0xFF09090B) : Colors.white,
-                            textColor: isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B),
-                            isLabelVisible: totalCartItems > 0,
-                            label: Text('$totalCartItems'),
-                            child: Icon(
-                              Icons.shopping_cart,
-                              color: isDark ? const Color(0xFF09090B) : Colors.white,
-                            ),
-                          ),
+                        _buildGlassDockItem(
+                          context: context,
+                          index: 2,
                           label: 'Корзина',
+                          icon: Icons.shopping_cart_outlined,
+                          selectedIcon: Icons.shopping_cart,
+                          badgeCount: totalCartItems,
+                          isDark: isDark,
                         ),
-                        NavigationDestination(
-                          icon: Icon(
-                            controller.isLoggedIn
-                                ? Icons.account_circle_outlined
-                                : Icons.person_outline,
-                          ),
-                          selectedIcon: Icon(
-                            controller.isLoggedIn ? Icons.account_circle : Icons.person,
-                            color: isDark ? const Color(0xFF09090B) : Colors.white,
-                          ),
+                        _buildGlassDockItem(
+                          context: context,
+                          index: 3,
                           label: 'Профиль',
+                          icon: controller.isLoggedIn
+                              ? Icons.account_circle_outlined
+                              : Icons.person_outline,
+                          selectedIcon: controller.isLoggedIn
+                              ? Icons.account_circle
+                              : Icons.person,
+                          isDark: isDark,
                         ),
                       ],
                     ),
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGlassDockItem({
+    required BuildContext context,
+    required int index,
+    required String label,
+    required IconData icon,
+    required IconData selectedIcon,
+    required bool isDark,
+    int badgeCount = 0,
+  }) {
+    final isSelected = _selectedIndex == index;
+    final activeBg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0A0A0B);
+    final activeFg = isDark ? const Color(0xFF09090B) : Colors.white;
+    final inactiveFg = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
+    final fg = isSelected ? activeFg : inactiveFg;
+
+    Widget iconWidget = Icon(isSelected ? selectedIcon : icon, size: 22, color: fg);
+    if (badgeCount > 0) {
+      iconWidget = Badge(
+        backgroundColor: isSelected ? activeFg : activeBg,
+        textColor: isSelected ? activeBg : activeFg,
+        label: Text('$badgeCount', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+        child: iconWidget,
+      );
+    }
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () {
+            if (_selectedIndex != index) {
+              setState(() => _selectedIndex = index);
+            }
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: isSelected ? activeBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.18),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                iconWidget,
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                    color: fg,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

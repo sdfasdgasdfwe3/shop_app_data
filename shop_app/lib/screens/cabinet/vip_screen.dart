@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../../theme.dart';
+import '../../services/vip_api_service.dart';
+import 'widgets/vip_admin_modal.dart';
 
 class VipScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -29,6 +28,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
 
   // Tabs: 0: Авто-регистрация, 1: Терминации
   late TabController _tabController;
+  late final VipApiService _api;
 
   // ===================== АВТО-РЕГИСТРАЦИЯ =====================
   bool _isLoadingRegistrations = false;
@@ -68,6 +68,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    _api = VipApiService(baseUrl: widget.apiBaseUrl);
     _tabController = TabController(length: 2, vsync: this);
     _phoneController.text = '+7';
     if (_cleanPartnerId.isNotEmpty) {
@@ -124,19 +125,11 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
 
     setState(() => _submittingCaptchaIds.add(recId));
     try {
-      final res = await http
-          .post(
-            Uri.parse('${widget.apiBaseUrl}/api/vip/submit-captcha'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'id': recId,
-              'partnerId': _cleanPartnerId,
-              'captcha': code,
-            }),
-          )
-          .timeout(const Duration(seconds: 30));
-
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final data = await _api.submitRegistrationCaptcha(
+        registrationId: recId,
+        partnerId: _cleanPartnerId,
+        captcha: code,
+      );
       if (!mounted) return;
 
       if (data['registration'] is Map) {
@@ -190,14 +183,10 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
     if (recId.isEmpty) return;
     setState(() => _submittingCaptchaIds.add(recId));
     try {
-      final res = await http
-          .post(
-            Uri.parse('${widget.apiBaseUrl}/api/vip/refresh-captcha'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'id': recId, 'partnerId': _cleanPartnerId}),
-          )
-          .timeout(const Duration(seconds: 20));
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final data = await _api.refreshRegistrationCaptcha(
+        registrationId: recId,
+        partnerId: _cleanPartnerId,
+      );
       if (!mounted) return;
       setState(() {
         _submittingCaptchaIds.remove(recId);
@@ -246,41 +235,89 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
 
 
 
+  Future<void> _saveVipStatusCache(bool isVip, bool hasPending) async {
+    final pid = _cleanPartnerId;
+    if (pid.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('vip_access_granted_$pid', isVip);
+      await prefs.setBool('vip_pending_request_$pid', hasPending);
+    } catch (_) {}
+  }
+
+  Future<bool?> _loadVipStatusCache() async {
+    final pid = _cleanPartnerId;
+    if (pid.isEmpty) return null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!prefs.containsKey('vip_access_granted_$pid')) return null;
+      return prefs.getBool('vip_access_granted_$pid');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _checkVipStatus() async {
-    setState(() {
-      _isLoading = true;
-      _networkWarning = null;
-    });
+    final cachedVip = await _loadVipStatusCache();
+    final hasCachedVip = cachedVip == true;
+
+    if (mounted) {
+      setState(() {
+        if (hasCachedVip) {
+          _isVip = true;
+          _isLoading = false;
+        } else {
+          _isLoading = true;
+        }
+        _networkWarning = null;
+      });
+    }
+
+    if (hasCachedVip) {
+      _loadRegistrations(silent: true);
+      _loadTerminations();
+      if (_sponsorController.text.trim().isEmpty && _cleanPartnerId.isNotEmpty) {
+        _sponsorController.text = _cleanPartnerId;
+      }
+      if (_sponsorController.text.trim().isNotEmpty) {
+        _verifySponsor(_sponsorController.text.trim());
+      }
+    }
 
     try {
       final pid = _cleanPartnerId;
-      final uri = Uri.parse('${widget.apiBaseUrl}/api/vip/status?partnerId=${Uri.encodeComponent(pid)}');
-      final response = await http.get(uri).timeout(const Duration(seconds: 25));
+      final data = await _api.checkVipStatus(pid);
+      if (!mounted) return;
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-        if (data['success'] == true) {
-          final isVip = data['isVip'] == true;
-          setState(() {
-            _isVip = isVip;
-            _hasPendingRequest = data['hasPendingRequest'] == true;
-            _isLoading = false;
-            _networkWarning = null;
-          });
+      if (data != null) {
+        final isVip = data['isVip'] == true;
+        final hasPending = data['hasPendingRequest'] == true;
+        await _saveVipStatusCache(isVip, hasPending);
+        if (!mounted) return;
 
-          if (isVip) {
-            _loadRegistrations();
-            _loadTerminations();
-            if (_sponsorController.text.trim().isEmpty && _cleanPartnerId.isNotEmpty) {
-              _sponsorController.text = _cleanPartnerId;
-            }
-            if (_sponsorController.text.trim().isNotEmpty) {
-              _verifySponsor(_sponsorController.text.trim());
-            }
+        final wasVip = _isVip;
+        setState(() {
+          _isVip = isVip;
+          _hasPendingRequest = hasPending;
+          _isLoading = false;
+          _networkWarning = null;
+        });
+
+        if (isVip && !wasVip) {
+          _loadRegistrations();
+          _loadTerminations();
+          if (_sponsorController.text.trim().isEmpty && _cleanPartnerId.isNotEmpty) {
+            _sponsorController.text = _cleanPartnerId;
           }
-          return;
+          if (_sponsorController.text.trim().isNotEmpty) {
+            _verifySponsor(_sponsorController.text.trim());
+          }
         }
+        return;
       }
+
+      await _saveVipStatusCache(false, false);
+      if (!mounted) return;
       setState(() {
         _isVip = false;
         _isLoading = false;
@@ -290,8 +327,13 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _isVip = false; // Fallback to payment instructions so user is never blocked
-        _networkWarning = 'Сервер проверки прав медленно отвечает. Отображены реквизиты и инструкции.';
+        if (hasCachedVip) {
+          _isVip = true;
+          _networkWarning = null;
+        } else {
+          _isVip = false; // Fallback to payment instructions so user is never blocked
+          _networkWarning = 'Сервер проверки прав медленно отвечает. Отображены реквизиты и инструкции.';
+        }
       });
     }
   }
@@ -316,12 +358,9 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
       });
     }
     try {
-      final res = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/api/sponsor?sid=${Uri.encodeComponent(clean)}&sponsor=${Uri.encodeComponent(clean)}'),
-      ).timeout(const Duration(seconds: 25));
+      final data = await _api.verifySponsor(clean);
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (data != null) {
         if (data['success'] == true && data['sponsorFio'] != null && data['sponsorFio'].toString().trim().isNotEmpty) {
           if (mounted) {
             setState(() {
@@ -348,7 +387,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
         setState(() {
           _verifiedSponsorName = '';
           _verifiedSponsorId = '';
-          _sponsorError = 'Ошибка проверки спонсора (код ${res.statusCode})';
+          _sponsorError = 'Ошибка проверки спонсора';
           _isVerifyingSponsor = false;
         });
       }
@@ -390,21 +429,14 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
   Future<void> _loadRegistrations({bool silent = false}) async {
     if (!silent) setState(() => _isLoadingRegistrations = true);
     try {
-      final uri = Uri.parse('${widget.apiBaseUrl}/api/vip/auto-registrations?partnerId=${Uri.encodeComponent(_cleanPartnerId)}');
-      final res = await http.get(uri).timeout(const Duration(seconds: 25));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(res.bodyBytes));
-        if (data['success'] == true && data['registrations'] is List) {
-          if (mounted) {
-            final all = List<Map<String, dynamic>>.from(data['registrations']);
-            setState(() {
-              _registrations = all.where((r) => (r['vipPartnerId'] ?? '').toString() == _cleanPartnerId).toList();
-              if (!silent) _isLoadingRegistrations = false;
-            });
-            _checkAndStartPolling();
-            return;
-          }
-        }
+      final list = await _api.loadRegistrations(_cleanPartnerId);
+      if (list != null && mounted) {
+        setState(() {
+          _registrations = list;
+          if (!silent) _isLoadingRegistrations = false;
+        });
+        _checkAndStartPolling();
+        return;
       }
     } catch (e) {
       debugPrint('[VIP] Error loading registrations: $e');
@@ -503,15 +535,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
         'password': password,
       };
 
-      final response = await http
-          .post(
-            Uri.parse('${widget.apiBaseUrl}/api/vip/auto-register'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(payload),
-          )
-          .timeout(const Duration(seconds: 25));
-
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final data = await _api.startAutoRegistration(payload);
 
       if (data['success'] == true) {
         final reg = Map<String, dynamic>.from(data['registration'] ?? {});
@@ -712,10 +736,9 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
     if (confirm != true) return;
 
     try {
-      await http.post(
-        Uri.parse('${widget.apiBaseUrl}/api/vip/delete-registration'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'id': id, 'partnerId': _cleanPartnerId}),
+      await _api.deleteRegistration(
+        registrationId: id,
+        partnerId: _cleanPartnerId,
       );
       setState(() {
         _registrations.removeWhere((item) => item['id'] == id);
@@ -781,52 +804,40 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
     if (password.isEmpty) return false;
 
     try {
-      final loginRes = await http
-          .post(
-            Uri.parse('${widget.apiBaseUrl}/api/login'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'username': _cleanPartnerId,
-              'password': password,
-            }),
-          )
-          .timeout(const Duration(seconds: 25));
+      final u = await _api.reauthLogin(
+        username: _cleanPartnerId,
+        password: password,
+      );
 
-      if (loginRes.statusCode == 200) {
-        final loginData = jsonDecode(utf8.decode(loginRes.bodyBytes));
-        if (loginData['success'] == true && loginData['user'] != null) {
-          final u = Map<String, dynamic>.from(loginData['user']);
-          widget.user['ticket'] = u['ticket'] ?? widget.user['ticket'];
-          widget.user['partnersTicket'] = u['partnersTicket'] ?? u['ticket'] ?? widget.user['partnersTicket'];
-          widget.user['partnersGuid'] = u['partnersGuid'] ?? widget.user['partnersGuid'];
-          widget.user['usersTicket'] = u['usersTicket'] ?? widget.user['usersTicket'];
-          widget.user['utckt'] = u['usersTicket'] ?? widget.user['utckt'];
+      if (u != null) {
+        widget.user['ticket'] = u['ticket'] ?? widget.user['ticket'];
+        widget.user['partnersTicket'] = u['partnersTicket'] ?? u['ticket'] ?? widget.user['partnersTicket'];
+        widget.user['partnersGuid'] = u['partnersGuid'] ?? widget.user['partnersGuid'];
+        widget.user['usersTicket'] = u['usersTicket'] ?? widget.user['usersTicket'];
+        widget.user['utckt'] = u['usersTicket'] ?? widget.user['utckt'];
 
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('saved_auth_user', jsonEncode(widget.user));
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('saved_auth_user', jsonEncode(widget.user));
 
-          // Retry fetching terminations with fresh ticket
-          final pid = _cleanPartnerId;
-          final uri = Uri.parse(
-            '${widget.apiBaseUrl}/api/vip/terminations?partnerId=${Uri.encodeComponent(pid)}&ticket=${Uri.encodeComponent(_ticket)}&guid=${Uri.encodeComponent(_guid)}&utckt=${Uri.encodeComponent(_utckt)}&login=${Uri.encodeComponent(pid)}',
-          );
-          final termRes = await http.get(uri).timeout(const Duration(seconds: 25));
-          if (termRes.statusCode == 200) {
-            final termData = jsonDecode(utf8.decode(termRes.bodyBytes));
-            if (termData['success'] == true) {
-              if (mounted) {
-                setState(() {
-                  _nextMonthName = (termData['nextMonthName'] ?? '').toString();
-                  _totalDownlineCount = (termData['totalDownlineCount'] ?? 0) as int;
-                  _terminatingPartners = List<Map<String, dynamic>>.from(termData['partners'] ?? []);
-                  _isLoadingTerminations = false;
-                  _terminationsError = null;
-                });
-                _saveTerminationsCache(termData);
-              }
-              return true;
-            }
+        // Retry fetching terminations with fresh ticket
+        final termData = await _api.loadTerminations(
+          partnerId: _cleanPartnerId,
+          ticket: _ticket,
+          guid: _guid,
+          utckt: _utckt,
+        );
+        if (termData != null) {
+          if (mounted) {
+            setState(() {
+              _nextMonthName = (termData['nextMonthName'] ?? '').toString();
+              _totalDownlineCount = (termData['totalDownlineCount'] ?? 0) as int;
+              _terminatingPartners = List<Map<String, dynamic>>.from(termData['partners'] ?? []);
+              _isLoadingTerminations = false;
+              _terminationsError = null;
+            });
+            _saveTerminationsCache(termData);
           }
+          return true;
         }
       }
     } catch (e) {
@@ -842,26 +853,24 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
     });
 
     try {
-      final pid = _cleanPartnerId;
-      final uri = Uri.parse(
-        '${widget.apiBaseUrl}/api/vip/terminations?partnerId=${Uri.encodeComponent(pid)}&ticket=${Uri.encodeComponent(_ticket)}&guid=${Uri.encodeComponent(_guid)}&utckt=${Uri.encodeComponent(_utckt)}&login=${Uri.encodeComponent(pid)}',
+      final data = await _api.loadTerminations(
+        partnerId: _cleanPartnerId,
+        ticket: _ticket,
+        guid: _guid,
+        utckt: _utckt,
       );
-      final res = await http.get(uri).timeout(const Duration(seconds: 25));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(res.bodyBytes));
-        if (data['success'] == true) {
-          if (mounted) {
-            setState(() {
-              _nextMonthName = (data['nextMonthName'] ?? '').toString();
-              _totalDownlineCount = (data['totalDownlineCount'] ?? 0) as int;
-              _terminatingPartners = List<Map<String, dynamic>>.from(data['partners'] ?? []);
-              _isLoadingTerminations = false;
-              _terminationsError = null;
-            });
-            _saveTerminationsCache(data);
-          }
-          return;
+      if (data != null) {
+        if (mounted) {
+          setState(() {
+            _nextMonthName = (data['nextMonthName'] ?? '').toString();
+            _totalDownlineCount = (data['totalDownlineCount'] ?? 0) as int;
+            _terminatingPartners = List<Map<String, dynamic>>.from(data['partners'] ?? []);
+            _isLoadingTerminations = false;
+            _terminationsError = null;
+          });
+          _saveTerminationsCache(data);
         }
+        return;
       }
 
       // If the ticket was invalidated by another device logging in, attempt silent re-authentication
@@ -983,7 +992,7 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _AdminPanelModal(
+      builder: (ctx) => VipAdminPanelModal(
         apiBaseUrl: widget.apiBaseUrl,
         currentUserId: _cleanPartnerId,
         onAccessChanged: () {
@@ -1621,20 +1630,12 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                           : () async {
                               setModalState(() => isSending = true);
                               try {
-                                final response = await http
-                                    .post(
-                                      Uri.parse('${widget.apiBaseUrl}/api/vip/request'),
-                                      headers: {'Content-Type': 'application/json'},
-                                      body: jsonEncode({
-                                        'partnerId': _cleanPartnerId,
-                                        'fio': fioController.text.trim(),
-                                        'phone': phoneController.text.trim(),
-                                        'comment': commentController.text.trim(),
-                                      }),
-                                    )
-                                    .timeout(const Duration(seconds: 25));
-
-                                final data = jsonDecode(utf8.decode(response.bodyBytes));
+                                final data = await _api.requestVipAccess(
+                                  partnerId: _cleanPartnerId,
+                                  fio: fioController.text.trim(),
+                                  phone: phoneController.text.trim(),
+                                  comment: commentController.text.trim(),
+                                );
                                 if (data['success'] == true) {
                                   if (ctx.mounted) Navigator.pop(ctx, true);
                                 } else {
@@ -1829,14 +1830,24 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                   const Divider(height: 24),
 
                   // Sponsor ID
+                  Text(
+                    'ID Спонсора *',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFFA1A1AA)
+                          : const Color(0xFF52525B),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   TextField(
                     controller: _sponsorController,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: 'ID Спонсора *',
                       hintText: _cleanPartnerId.isNotEmpty ? _cleanPartnerId : 'Введите ID спонсора',
-                      border: const OutlineInputBorder(),
                       isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       prefixIcon: const Icon(Icons.badge_outlined, size: 20),
                       suffixIcon: _isVerifyingSponsor
                           ? const Padding(
@@ -1982,14 +1993,24 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                   const SizedBox(height: 12),
 
                   // Phone
+                  Text(
+                    'Телефон кандидата *',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFFA1A1AA)
+                          : const Color(0xFF52525B),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   TextField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
-                      labelText: 'Телефон кандидата *',
                       hintText: '+79991234567',
-                      border: OutlineInputBorder(),
                       isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       prefixIcon: Icon(Icons.phone_outlined, size: 20),
                     ),
                   ),
@@ -2756,462 +2777,6 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
           ],
         ),
       ),
-    );
-  }
-}
-
-class _AdminPanelModal extends StatefulWidget {
-  final String apiBaseUrl;
-  final String currentUserId;
-  final VoidCallback onAccessChanged;
-
-  const _AdminPanelModal({
-    required this.apiBaseUrl,
-    required this.currentUserId,
-    required this.onAccessChanged,
-  });
-
-  @override
-  State<_AdminPanelModal> createState() => _AdminPanelModalState();
-}
-
-class _AdminPanelModalState extends State<_AdminPanelModal> with SingleTickerProviderStateMixin {
-  late TabController _adminTabController;
-  bool _isLoading = true;
-  List<dynamic> _requests = [];
-  List<dynamic> _allowedIds = [];
-  final _addIdController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _adminTabController = TabController(length: 2, vsync: this);
-    _loadAdminData();
-  }
-
-  @override
-  void dispose() {
-    _adminTabController.dispose();
-    _addIdController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadAdminData() async {
-    setState(() => _isLoading = true);
-    try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/api/vip/requests')).timeout(const Duration(seconds: 25));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(res.bodyBytes));
-        final List rawRequests = data['requests'] ?? [];
-        final List rawAllowed = data['allowedIds'] ?? [];
-        final allowedList = rawAllowed.map((e) => e.toString()).toList();
-        setState(() {
-          _allowedIds = allowedList;
-          _requests = rawRequests.where((r) {
-            final st = (r['status'] ?? 'pending').toString();
-            final pid = (r['partnerId'] ?? '').toString().trim();
-            return st == 'pending' && !allowedList.contains(pid);
-          }).toList();
-          _isLoading = false;
-        });
-        return;
-      }
-    } catch (_) {}
-    setState(() => _isLoading = false);
-  }
-
-  Future<void> _allowId(String partnerId) async {
-    final clean = partnerId.toLowerCase().replaceAll(RegExp(r'^(?:id|ид)[\s:#№-]*', caseSensitive: false), '').trim();
-    if (clean.isEmpty) return;
-    try {
-      final res = await http.post(
-        Uri.parse('${widget.apiBaseUrl}/api/vip/allow'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'partnerId': clean, 'allow': true}),
-      );
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
-      if (!mounted) return;
-      if (data['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: Colors.green, content: Text('Доступ для ID $clean успешно предоставлен!')),
-        );
-        setState(() {
-          _requests.removeWhere((r) => (r['partnerId'] ?? '').toString().trim() == clean);
-          if (!_allowedIds.contains(clean)) _allowedIds.add(clean);
-        });
-        _loadAdminData();
-        widget.onAccessChanged();
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _revokeId(String partnerId) async {
-    final clean = partnerId.toLowerCase().replaceAll(RegExp(r'^(?:id|ид)[\s:#№-]*', caseSensitive: false), '').trim();
-    if (clean.isEmpty) return;
-    try {
-      final res = await http.post(
-        Uri.parse('${widget.apiBaseUrl}/api/vip/allow'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'partnerId': clean, 'allow': false}),
-      );
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
-      if (!mounted) return;
-      if (data['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Доступ для ID $clean отозван')),
-        );
-        setState(() {
-          _allowedIds.remove(clean);
-        });
-        _loadAdminData();
-        widget.onAccessChanged();
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _rejectRequest(String requestId, String partnerId) async {
-    final clean = partnerId.toLowerCase().replaceAll(RegExp(r'^(?:id|ид)[\s:#№-]*', caseSensitive: false), '').trim();
-    try {
-      final res = await http.post(
-        Uri.parse('${widget.apiBaseUrl}/api/vip/reject'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'requestId': requestId, 'partnerId': clean}),
-      );
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
-      if (!mounted) return;
-      if (data['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Заявка ID $clean отклонена и удалена')),
-        );
-        setState(() {
-          _requests.removeWhere((r) => (r['id'] ?? '').toString() == requestId || (r['partnerId'] ?? '').toString().trim() == clean);
-        });
-        _loadAdminData();
-        widget.onAccessChanged();
-      }
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radiusXl),
-        ),
-      ),
-      child: Column(
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: const BoxDecoration(
-              color: Color(0xFF0F172A),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.shield_rounded, color: Colors.amber, size: 24),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Панель администратора', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                      Text('Управление VIP-доступом и заявками', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.refresh, color: Colors.white70, size: 20),
-                  onPressed: _loadAdminData,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white, size: 20),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          ),
-
-          // Tabs
-          Container(
-            color: Theme.of(context).cardColor,
-            child: TabBar(
-              controller: _adminTabController,
-              labelColor: Theme.of(context).colorScheme.primary,
-              indicatorColor: Theme.of(context).colorScheme.primary,
-              tabs: [
-                Tab(text: 'Заявки (${_requests.length})'),
-                Tab(text: 'Разрешенные ID (${_allowedIds.length})'),
-              ],
-            ),
-          ),
-
-          // Tab views
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : TabBarView(
-                    controller: _adminTabController,
-                    children: [
-                      _buildRequestsList(),
-                      _buildAllowedList(),
-                    ],
-                  ),
-          ),
-
-          // Web link footer
-          Container(
-            padding: const EdgeInsets.all(12),
-            color: Colors.grey.shade100,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Веб-панель:', style: TextStyle(fontSize: 12, color: Colors.black54)),
-                TextButton.icon(
-                  icon: const Icon(Icons.open_in_new, size: 14),
-                  label: const Text('https://znam.space/vip-admin', style: TextStyle(fontSize: 12)),
-                  onPressed: () {
-                    launchUrl(Uri.parse('https://znam.space/vip-admin'), mode: LaunchMode.externalApplication);
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRequestsList() {
-    if (_requests.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.inbox_outlined, size: 48, color: Colors.grey),
-              SizedBox(height: 8),
-              Text('Нет заявок, ожидающих решения', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-              Text('Когда партнер отправит запрос на подключение, он появится здесь.', style: TextStyle(fontSize: 12, color: Colors.grey), textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final sorted = _requests.reversed.toList();
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(14),
-      itemCount: sorted.length,
-      itemBuilder: (ctx, i) {
-        final r = sorted[i];
-        final id = (r['partnerId'] ?? '').toString();
-        final fio = (r['fio'] ?? '').toString();
-        final phone = (r['phone'] ?? '').toString();
-        final comment = (r['comment'] ?? '').toString();
-
-        return Card(
-          elevation: 0,
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('ID партнера: $id', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F172A))),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.shade50,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.amber.shade300),
-                      ),
-                      child: Text(
-                        'ОЖИДАЕТ РЕШЕНИЯ',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
-                          color: Colors.amber.shade900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (fio.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text('ФИО: $fio', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B))),
-                ],
-                if (phone.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text('Телефон: $phone', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                ],
-                if (comment.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Text(comment, style: const TextStyle(fontSize: 12, color: Color(0xFF334155))),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF10B981),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        icon: const Icon(Icons.check, size: 16),
-                        label: const Text('Одобрить доступ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        onPressed: () => _allowId(id),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFEF4444),
-                        side: const BorderSide(color: Color(0xFFFCA5A5)),
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: () => _rejectRequest((r['id'] ?? '').toString(), id),
-                      child: const Text('Отклонить', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildAllowedList() {
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        // Add manual ID card
-        Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Добавить ID партнера вручную', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0F172A))),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _addIdController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          hintText: 'Номер ID (например, 4)',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1E3A8A),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: () {
-                        final val = _addIdController.text.trim();
-                        if (val.isNotEmpty) {
-                          _allowId(val);
-                          _addIdController.clear();
-                        }
-                      },
-                      child: const Text('Добавить', style: TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text('Активные разрешенные ID:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF475569))),
-        const SizedBox(height: 8),
-        if (_allowedIds.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF27272A)
-                    : const Color(0xFFE2E8F0),
-              ),
-            ),
-            child: Text(
-              'Список пуст. Доступ к VIP-разделу сейчас закрыт для всех партнеров.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFFA1A1AA)
-                    : const Color(0xFF64748B),
-                fontSize: 13,
-              ),
-            ),
-          )
-        else
-          ..._allowedIds.map((id) => Card(
-                elevation: 0,
-                margin: const EdgeInsets.only(bottom: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFFEF3C7),
-                    child: Icon(Icons.verified, color: Colors.amber, size: 20),
-                  ),
-                  title: Text('ID: $id', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    tooltip: 'Отозвать доступ',
-                    onPressed: () => _revokeId(id.toString()),
-                  ),
-                ),
-              )),
-      ],
     );
   }
 }
