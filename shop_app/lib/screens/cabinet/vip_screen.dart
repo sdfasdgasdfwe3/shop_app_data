@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/vip_api_service.dart';
+import 'giveaway_creator_screen.dart';
 import 'widgets/vip_admin_modal.dart';
 
 class VipScreen extends StatefulWidget {
@@ -1738,6 +1739,41 @@ class _VipScreenState extends State<VipScreen> with SingleTickerProviderStateMix
                 ),
               ),
             ],
+          ),
+        ),
+
+        // Quick action: Create Giveaway
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.card_giftcard_rounded, size: 20),
+              label: const Text(
+                'Создать розыгрыш',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => GiveawayCreatorScreen(
+                      partnerId: _cleanPartnerId,
+                      partnerFio: _partnerFio,
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
 
