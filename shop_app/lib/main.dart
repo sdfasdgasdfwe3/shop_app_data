@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
+import 'models/giveaway.dart';
+import 'screens/cabinet/giveaway_public_screen.dart';
 import 'state/app_controller.dart';
 import 'theme.dart';
 
@@ -36,6 +38,27 @@ class _MyAppState extends State<MyApp> {
     super.dispose();
   }
 
+  Route<dynamic> _onGenerateRoute(RouteSettings settings) {
+    var routeName = settings.name ?? '/';
+    if (routeName == '/' && Uri.base.fragment.isNotEmpty) {
+      routeName = Uri.base.fragment;
+    }
+    if (routeName.startsWith('/giveaway/')) {
+      final payload = routeName.substring('/giveaway/'.length);
+      final giveaway = Giveaway.fromUrlPayload(payload);
+      if (giveaway != null) {
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => GiveawayPublicScreen(giveaway: giveaway),
+        );
+      }
+    }
+    return MaterialPageRoute(
+      settings: settings,
+      builder: (_) => const HomeScreen(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScope(
@@ -50,7 +73,7 @@ class _MyAppState extends State<MyApp> {
             themeMode: currentMode,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
-            home: const HomeScreen(),
+            onGenerateRoute: _onGenerateRoute,
             builder: (context, child) {
               final width = MediaQuery.of(context).size.width;
               if (width > 600) {

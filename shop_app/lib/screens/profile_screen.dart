@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/analytics_service.dart';
 import '../services/cabinet_api_service.dart';
 import 'cabinet/accounts_screen.dart';
 import 'cabinet/downline_screen.dart';
@@ -197,6 +198,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final userData = await _api.login(username, password);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('saved_auth_user', jsonEncode(userData));
+      AnalyticsService().trackVisit(
+        event: 'login',
+        partnerId: (userData['partnerId'] ?? username).toString(),
+        partnerFio: (userData['partnerFio'] ?? userData['partnerName'] ?? '')
+            .toString(),
+      );
       if (mounted) {
         setState(() {
           _savedUser = userData;

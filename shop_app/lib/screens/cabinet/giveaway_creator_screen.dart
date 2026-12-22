@@ -1,10 +1,15 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models.dart';
+import '../../models/giveaway.dart';
+import '../../services/giveaway_api_service.dart';
 import '../../state/app_controller.dart';
 import '../../theme.dart';
+import 'giveaway_public_screen.dart';
 
 /// VIP screen for creating a promotional product giveaway and generating a personal share link.
 class GiveawayCreatorScreen extends StatefulWidget {
@@ -33,6 +38,14 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
   int _durationDays = 7;
   bool _requireShare = true;
   bool _created = false;
+  List<Giveaway> _savedGiveaways = [];
+  final GiveawayApiService _api = GiveawayApiService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedGiveaways();
+  }
 
   @override
   void dispose() {
@@ -41,14 +54,67 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
     super.dispose();
   }
 
-  String get _cleanId => widget.partnerId.trim().isEmpty ? '5318' : widget.partnerId.trim();
+  String get _cleanId =>
+      widget.partnerId.trim().isEmpty ? '5318' : widget.partnerId.trim();
 
-  String get _giveawayUrl {
-    final idsPart = _selectedProductIds.isEmpty
-        ? '0'
-        : _selectedProductIds.join('-');
-    return 'https://sdfasdgasdfwe3.github.io/shop_app_data/#/giveaway/$_cleanId-${_durationDays}d-$idsPart';
+  String get _storageKey => 'saved_vip_giveaways_$_cleanId';
+
+  Future<void> _loadSavedGiveaways() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey);
+      if (raw != null && mounted) {
+        final list = jsonDecode(raw) as List;
+        setState(() {
+          _savedGiveaways = list
+              .map((e) => Giveaway.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList();
+        });
+      }
+    } catch (_) {}
+
+    final remoteList = await _api.fetchPartnerGiveaways(_cleanId);
+    if (remoteList != null && mounted) {
+      setState(() {
+        _savedGiveaways = remoteList.map(Giveaway.fromJson).toList();
+      });
+    }
   }
+
+  Future<void> _saveCurrentGiveaway(Giveaway giveaway) async {
+    setState(() {
+      _savedGiveaways.removeWhere((g) => g.id == giveaway.id);
+      _savedGiveaways.insert(0, giveaway);
+      _created = true;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _storageKey,
+        jsonEncode(_savedGiveaways.map((g) => g.toJson()).toList()),
+      );
+    } catch (_) {}
+    await _api.saveGiveaway(giveaway);
+  }
+
+  Giveaway _buildGiveaway() {
+    final now = DateTime.now();
+    final title = _titleController.text.trim().isEmpty
+        ? 'Розыгрыш INFINITY'
+        : _titleController.text.trim();
+    return Giveaway(
+      id: 'gw_${_cleanId}_${now.millisecondsSinceEpoch}',
+      title: title,
+      organizerId: _cleanId,
+      organizerFio: widget.partnerFio,
+      productIds: _selectedProductIds.toList(),
+      durationDays: _durationDays,
+      endsAtMs: now.add(Duration(days: _durationDays)).millisecondsSinceEpoch,
+      requireShare: _requireShare,
+    );
+  }
+
+  String get _giveawayUrl => _buildGiveaway().toShareUrl();
 
   void _toggleProduct(int id) {
     setState(() {
@@ -60,29 +126,40 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
     });
   }
 
-  void _copyLink() {
-    Clipboard.setData(ClipboardData(text: _giveawayUrl));
+  Future<void> _copyLink(Giveaway giveaway) async {
+    await _saveCurrentGiveaway(giveaway);
+    await Clipboard.setData(ClipboardData(text: giveaway.toShareUrl()));
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Персональная ссылка на розыгрыш скопирована'),
+        content: Text('Конкурс сохранён, ссылка скопирована'),
         duration: Duration(seconds: 2),
       ),
     );
   }
 
-  void _shareLink(List<Product> products) {
+  Future<void> _shareLink(List<Product> products, Giveaway giveaway) async {
+    await _saveCurrentGiveaway(giveaway);
     final selected = products
-        .where((p) => _selectedProductIds.contains(p.id))
+        .where((p) => giveaway.productIds.contains(p.id))
         .toList();
     final prizeNames = selected.isEmpty
         ? 'призы INFINITY'
         : selected.map((p) => p.name).join(', ');
-    final title = _titleController.text.trim().isEmpty
-        ? 'Розыгрыш INFINITY'
-        : _titleController.text.trim();
 
-    Share.share(
-      '$title!\nРазыгрываем: $prizeNames.\nПереходите по ссылке и участвуйте: $_giveawayUrl',
+    await Share.share(
+      '${giveaway.title}!\nРазыгрываем: $prizeNames.\nПереходите по ссылке и участвуйте: ${giveaway.toShareUrl()}',
+    );
+  }
+
+  Future<void> _openPreview(Giveaway giveaway) async {
+    await _saveCurrentGiveaway(giveaway);
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GiveawayPublicScreen(giveaway: giveaway),
+      ),
     );
   }
 
@@ -105,6 +182,7 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
     }).toList();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currentGiveaway = _buildGiveaway();
 
     return Container(
       decoration: AppTheme.iceBackgroundDecoration(context),
@@ -172,7 +250,7 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Title input
+            // Title + settings
             Container(
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(context),
@@ -192,8 +270,6 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 16),
-
-                  // Duration
                   const Text(
                     'Срок проведения',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
@@ -224,7 +300,6 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 14),
-
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
@@ -368,7 +443,7 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Personal link & create CTA
+            // Personal link & actions
             Container(
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(context),
@@ -399,7 +474,7 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _copyLink,
+                          onPressed: () => _copyLink(currentGiveaway),
                           icon: const Icon(Icons.copy_rounded, size: 18),
                           label: const Text('Скопировать'),
                         ),
@@ -407,19 +482,77 @@ class _GiveawayCreatorScreenState extends State<GiveawayCreatorScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () {
-                            setState(() => _created = true);
-                            _shareLink(products);
-                          },
+                          onPressed: () => _shareLink(products, currentGiveaway),
                           icon: const Icon(Icons.share_rounded, size: 18),
                           label: Text(_created ? 'Поделиться' : 'Создать'),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _openPreview(currentGiveaway),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: const Text('Открыть страницу участника'),
+                  ),
                 ],
               ),
             ),
+            if (_savedGiveaways.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: AppTheme.cardDecoration(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Мои сохранённые розыгрыши',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 10),
+                    ..._savedGiveaways.map(
+                      (gw) => ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          gw.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Товаров: ${gw.productIds.length} · Срок: ${gw.durationDays} дн.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.getTextSecondary(context),
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              onPressed: () => _copyLink(gw),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.open_in_new_rounded,
+                                size: 18,
+                              ),
+                              onPressed: () => _openPreview(gw),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
           ],
         ),

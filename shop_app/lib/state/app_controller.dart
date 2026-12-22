@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data_manager.dart';
 import '../models.dart';
+import '../services/analytics_service.dart';
 
 /// Centralized application state for theme, settings, catalog data, and cart.
 class AppController extends ChangeNotifier {
@@ -71,6 +72,10 @@ class AppController extends ChangeNotifier {
       _loadSettings(),
       _loadCart(),
     ]);
+
+    if (syncRemote) {
+      AnalyticsService().trackVisit(event: 'app_open');
+    }
 
     await loadData(syncRemote: syncRemote);
   }

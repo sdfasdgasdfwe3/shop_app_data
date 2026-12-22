@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../services/analytics_service.dart';
 import '../../../services/vip_api_service.dart';
 import '../../../theme.dart';
 
@@ -25,16 +26,22 @@ class _VipAdminPanelModalState extends State<VipAdminPanelModal>
     with SingleTickerProviderStateMixin {
   late TabController _adminTabController;
   late final VipApiService _api;
+  late final AnalyticsService _analytics;
   bool _isLoading = true;
   List<dynamic> _requests = [];
   List<dynamic> _allowedIds = [];
+  int _visitsToday = 0;
+  int _uniqueIdsToday = 0;
+  List<Map<String, dynamic>> _recentVisits = [];
+  bool _statsAvailable = true;
   final _addIdController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _api = VipApiService(baseUrl: widget.apiBaseUrl);
-    _adminTabController = TabController(length: 2, vsync: this);
+    _analytics = AnalyticsService(baseUrl: widget.apiBaseUrl);
+    _adminTabController = TabController(length: 3, vsync: this);
     _loadAdminData();
   }
 
@@ -48,22 +55,38 @@ class _VipAdminPanelModalState extends State<VipAdminPanelModal>
   Future<void> _loadAdminData() async {
     setState(() => _isLoading = true);
     try {
-      final data = await _api.loadAdminRequests();
-      if (data != null && mounted) {
-        final List rawRequests = data['requests'] ?? [];
-        final List rawAllowed = data['allowedIds'] ?? [];
-        final allowedList = rawAllowed.map((e) => e.toString()).toList();
-        setState(() {
+      final results = await Future.wait([
+        _api.loadAdminRequests(),
+        _analytics.fetchVisitStats(),
+      ]);
+      final data = results[0];
+      final stats = results[1];
+      if (!mounted) return;
+      setState(() {
+        if (data != null) {
+          final List rawRequests = data['requests'] ?? [];
+          final List rawAllowed = data['allowedIds'] ?? [];
+          final allowedList = rawAllowed.map((e) => e.toString()).toList();
           _allowedIds = allowedList;
           _requests = rawRequests.where((r) {
             final st = (r['status'] ?? 'pending').toString();
             final pid = (r['partnerId'] ?? '').toString().trim();
             return st == 'pending' && !allowedList.contains(pid);
           }).toList();
-          _isLoading = false;
-        });
-        return;
-      }
+        }
+        if (stats != null) {
+          _statsAvailable = true;
+          _visitsToday = (stats['visitsToday'] as num?)?.toInt() ?? 0;
+          _uniqueIdsToday = (stats['uniqueIdsToday'] as num?)?.toInt() ?? 0;
+          _recentVisits = List<Map<String, dynamic>>.from(
+            stats['recent'] ?? const [],
+          );
+        } else {
+          _statsAvailable = false;
+        }
+        _isLoading = false;
+      });
+      return;
     } catch (_) {}
     if (mounted) {
       setState(() => _isLoading = false);
@@ -200,7 +223,8 @@ class _VipAdminPanelModalState extends State<VipAdminPanelModal>
               indicatorColor: Theme.of(context).colorScheme.primary,
               tabs: [
                 Tab(text: 'Заявки (${_requests.length})'),
-                Tab(text: 'Разрешенные ID (${_allowedIds.length})'),
+                Tab(text: 'ID (${_allowedIds.length})'),
+                const Tab(text: 'Посещения'),
               ],
             ),
           ),
@@ -212,6 +236,7 @@ class _VipAdminPanelModalState extends State<VipAdminPanelModal>
                     children: [
                       _buildRequestsList(),
                       _buildAllowedList(),
+                      _buildVisitsList(),
                     ],
                   ),
           ),
@@ -558,6 +583,131 @@ class _VipAdminPanelModalState extends State<VipAdminPanelModal>
               ),
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _buildVisitsList() {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Визитов сегодня',
+                        style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$_visitsToday',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Уникальных ID',
+                        style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$_uniqueIdsToday',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (!_statsAvailable)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: const Text(
+              'Статистика пока недоступна: на сервере znam.space нужно подключить /api/analytics/visit и /api/analytics/stats.',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+            ),
+          )
+        else if (_recentVisits.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: Text(
+                'За сегодня пока нет зафиксированных входов',
+                style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              ),
+            ),
+          )
+        else
+          ..._recentVisits.map((v) {
+            final pid = (v['partnerId'] ?? 'Гость').toString();
+            final fio = (v['partnerFio'] ?? '').toString();
+            final platform = (v['platform'] ?? '').toString();
+            final count = (v['count'] ?? 1).toString();
+            final lastAt = (v['lastAt'] ?? '').toString();
+            return Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFEEF2FF),
+                  child: Icon(Icons.person_outline, color: Color(0xFF4F46E5), size: 20),
+                ),
+                title: Text(
+                  fio.isNotEmpty ? '$fio (ID: $pid)' : 'ID: $pid',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  'Платформа: $platform · Входов: $count${lastAt.isNotEmpty ? ' · $lastAt' : ''}',
+                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                ),
+              ),
+            );
+          }),
       ],
     );
   }
